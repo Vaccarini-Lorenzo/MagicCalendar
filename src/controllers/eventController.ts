@@ -1,21 +1,20 @@
 import Event from "../model/event";
 import {Sentence} from "../model/sentence";
-import {Notice, requestUrl, RequestUrlParam} from "obsidian";
-import {appendFileSync, readFileSync, writeFileSync} from "fs";
+import {Notice} from "obsidian";
 import {DateRange} from "../model/dateRange";
 import cacheController from "./cacheController";
 import {CloudController} from "./cloudController";
 import {CloudEvent} from "../model/events/cloudEvent";
 import {CloudEventFactory} from "../model/events/cloudEventFactory";
+import {ProcessedEventStore, StorageAdapter, StoredProcessedEvent} from "./processedEventStore";
+import {logger} from "../misc/logger";
 
-class EventController{
-	// Map that connects the file path to the list of events
+class EventController {
 	private readonly _pathEventMap: Map<string, Event[]>;
-	// Map that connects an event's UUID with the event object
 	private readonly _uuidEventMap: Map<string, Event>;
-	private _currentEvent : Event;
-	private _pluginPath: string;
-	private _cloudController: CloudController;
+	private _currentEvent: Event;
+	private _store: ProcessedEventStore | null = null;
+	private _cloudController: CloudController | undefined;
 	private _cloudEventFactory: CloudEventFactory;
 
 	constructor() {
@@ -23,52 +22,49 @@ class EventController{
 		this._uuidEventMap = new Map<string, Event>();
 	}
 
-	injectPath(pluginPath: string){
-		this._pluginPath = pluginPath;
+	injectStorage(adapter: StorageAdapter, storagePath: string) {
+		this._store = new ProcessedEventStore(adapter, storagePath);
 	}
 
-	injectCloudController(cloudController: CloudController){
+	injectCloudController(cloudController: CloudController | undefined) {
 		this._cloudController = cloudController;
 	}
 
-	injectCloudControllerFactory(cloudEventFactory: CloudEventFactory){
+	injectCloudControllerFactory(cloudEventFactory: CloudEventFactory) {
 		this._cloudEventFactory = cloudEventFactory;
 	}
 
-	init(){
-		const pathEventMapFilePath = this._pluginPath + "/.pathEventMap.txt"
-		const uuidEventMapFilePath = this._pluginPath + "/.uuidEventMap.txt"
-		this.loadMapData(pathEventMapFilePath, this._pathEventMap, true);
-		this.loadMapData(uuidEventMapFilePath, this._uuidEventMap, false);
+	async init(): Promise<void> {
+		this._pathEventMap.clear();
+		this._uuidEventMap.clear();
+		if (!this._store) return;
+
+		const storedEvents = await this._store.load();
+		for (const item of storedEvents) {
+			const event = this.hydrateStoredEvent(item);
+			const existing = this._pathEventMap.get(item.filePath);
+			if (existing) {
+				existing.push(event);
+			} else {
+				this._pathEventMap.set(item.filePath, [event]);
+			}
+			this._uuidEventMap.set(item.uuid, event);
+		}
+		logger.debug(`Loaded ${storedEvents.length} processed events from storage`);
 	}
 
-	private loadMapData(path: string, map: Map<string, any>, isValueList: boolean){
-		try{
-			// Filter out possible empty lines
-			const dataList = readFileSync(path).toString().split("\n").filter(data => data.length > 0);
-			dataList.forEach(data => {
-				const json = JSON.parse(data);
-				const key = Object.keys(json)[0]
-				let value = Object.values(json)[0]
-				const isKeyPresent = map.has(key);
-				value = Event.fromJSON(value as Event);
-				if (isKeyPresent) {
-					const eventList = map.get(key);
-					eventList.push(value as Event)
-				} else {
-					if (isValueList)
-						map.set(key, [value] as Event[]);
-					else
-						map.set(key, value as Event);
-				}
-			})
-		} catch (e) {
-			if (e.code == 'ENOENT'){
-				writeFileSync(path, "");
-			} else {
-				console.error("Error loading map data");
-			}
-		}
+	private hydrateStoredEvent(item: StoredProcessedEvent): Event {
+		const sentence = new Sentence(item.filePath, item.sentenceValue);
+		sentence.injectSemanticFields(
+			new Date(item.startDateIso),
+			new Date(item.endDateIso),
+			item.eventNoun
+		);
+		const cloudEvent = this._cloudEventFactory.createNewCloudEvent(sentence);
+		cloudEvent.cloudEventUUID = item.uuid;
+		const event = new Event(cloudEvent, sentence);
+		event.processed = true;
+		return event;
 	}
 
 	// First bland check on whole sentence (if nobody modified it, this should match)
@@ -87,12 +83,10 @@ class EventController{
 		const filteredEvents = events.filter(event => {
 			return sentence.eventNoun == event.sentence.eventNoun &&
 				sentence.startDate.getTime() == event.sentence.startDate.getTime() &&
-				sentence.endDate.getTime() == event.sentence.endDate.getTime()
+				sentence.endDate.getTime() == event.sentence.endDate.getTime();
 		});
 		if (filteredEvents.length == 0) return null;
-		// Update the sentence associated to the event (it has been modified)
 		filteredEvents[0].sentence.value = sentence.value;
-
 		return filteredEvents[0];
 	}
 
@@ -103,76 +97,75 @@ class EventController{
 		return newEvent;
 	}
 
-	processEvent(filePath: string, sync: boolean){
-		if (this._cloudController == undefined){
+	processEvent(filePath: string, sync: boolean) {
+		if (this._cloudController == undefined) {
 			new Notice("Please select your calendar provider first!");
 			return;
 		}
+		const event = this._currentEvent;
 		const fileEvents = this._pathEventMap.get(filePath);
-		if (fileEvents == undefined){
-			this._pathEventMap.set(filePath, [this._currentEvent])
+		if (fileEvents == undefined) {
+			this._pathEventMap.set(filePath, [event]);
 		} else {
-			fileEvents.push(this._currentEvent);
-			this._pathEventMap.set(filePath, fileEvents)
+			fileEvents.push(event);
+			this._pathEventMap.set(filePath, fileEvents);
 		}
-		this._uuidEventMap.set(this._currentEvent.value.cloudEventUUID, this._currentEvent);
-		this._currentEvent.processed = true;
-		// Syncing local storage - Needed to remember which events have been already processed
-		this.syncLocalStorageEventLog(filePath, this._currentEvent);
+		this._uuidEventMap.set(event.value.cloudEventUUID, event);
+		event.processed = true;
+
+		void this.persistProcessedEvent(filePath, event);
+
 		if (!sync) return;
-		// Request to sync -> Push event to iCloud
-		this._cloudController.pushEvent(this._currentEvent.value).then((status => {
-			if (status) new Notice("📅 The event has been synchronized!")
-			else new Notice("🤷 There has been an error synchronizing the event...")
-		}));
-		this.updateCounter();
+		this._cloudController.pushEvent(event.value).then(status => {
+			if (status) new Notice("The event has been synchronized.");
+			else new Notice("Could not synchronize the event. Enable debug mode in settings for details.");
+		}).catch(err => {
+			logger.error("Error pushing event to calendar provider", err);
+			new Notice("Could not synchronize the event. Enable debug mode in settings for details.");
+		});
 	}
 
-	private syncLocalStorageEventLog(eventFilePath: string, event: Event) {
-		const pathEventMapFilePath = this._pluginPath + "/.pathEventMap.txt";
-		const uuidEventMapFilePath = this._pluginPath + "/.uuidEventMap.txt";
-		try {
-			const pathEventMapData = `{"${eventFilePath}":${JSON.stringify(event)}}\n`;
-			appendFileSync(pathEventMapFilePath, pathEventMapData);
-			const uuidEventMapData = `{"${event.value.cloudEventUUID}":${JSON.stringify(event)}}\n`;
-			appendFileSync(uuidEventMapFilePath, uuidEventMapData);
-		} catch {
-			console.error("Error syncing local event log");
-		}
-	}
-
-	// This method sends a body-less post request to an internal server to notify the synchronisation request
-	// The purpose is to publish on the README page a badge with the number of synced requests
-	private updateCounter() {
-		const requestUrlParam = {
-			url: "https://magicCalendarsynccounter.onrender.com/numSync",
-			method: "POST"
-		}
-		try {
-			requestUrl(requestUrlParam as RequestUrlParam);
-		} catch (e) {
-			console.warn("Error interacting with the counter server", e);
-		}
+	private async persistProcessedEvent(filePath: string, event: Event): Promise<void> {
+		if (!this._store) return;
+		await this._store.append({
+			uuid: event.value.cloudEventUUID,
+			filePath,
+			sentenceValue: event.sentence.value,
+			eventNoun: event.sentence.eventNoun,
+			startDateIso: event.sentence.startDate.toISOString(),
+			endDateIso: event.sentence.endDate.toISOString(),
+		});
 	}
 
 	async getEventsFromRange(dateRange: DateRange): Promise<CloudEvent[]> {
+		if (!this._cloudController) {
+			logger.debug("Skipping getEventsFromRange: no calendar provider connected");
+			return [];
+		}
 		const cacheCheck = cacheController.checkCache(dateRange);
 		if (cacheCheck.missedDateRanges.length == 0) return cacheCheck.cachedCloudEvents;
 		const cloudEvents = cacheCheck.cachedCloudEvents;
-		for (let i=0; i<cacheCheck.missedDateRanges.length; i++){
+		for (let i = 0; i < cacheCheck.missedDateRanges.length; i++) {
 			const missedDateRange = cacheCheck.missedDateRanges[i];
 			const fetchedCloudEvents = await this._cloudController.getEvents(missedDateRange);
-			fetchedCloudEvents.forEach(iCloudEvent => cloudEvents.push(iCloudEvent));
+			fetchedCloudEvents.forEach(cloudEvent => cloudEvents.push(cloudEvent));
 		}
 		return cloudEvents;
 	}
 
 	async updateCloudEvent(cloudEvent: CloudEvent, updateMap: Map<string, string>) {
+		if (!this._cloudController) {
+			new Notice("Please select your calendar provider first!");
+			return;
+		}
 		this._cloudEventFactory.updateCloudEvent(cloudEvent, updateMap);
-		this._cloudController.updateEvent(cloudEvent).then((status => {
-			if (status) new Notice("📅 The event has been synchronized!")
-			else new Notice("🤷 There has been an error updating the event...")
-		}));
+		this._cloudController.updateEvent(cloudEvent).then(status => {
+			if (status) new Notice("The event has been synchronized.");
+			else new Notice("Could not update the event. Enable debug mode in settings for details.");
+		}).catch(err => {
+			logger.error("Error updating event in calendar provider", err);
+			new Notice("Could not update the event. Enable debug mode in settings for details.");
+		});
 	}
 }
 

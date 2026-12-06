@@ -21,7 +21,6 @@ interface GoogleAuthState {
 }
 
 export class GoogleCalendarController implements CloudController {
-	private _pluginPath: string;
 	private readonly _scopes: string[];
 	private _authState: GoogleAuthState | null;
 	private _calendars: GoogleCalendar[];
@@ -127,10 +126,6 @@ export class GoogleCalendarController implements CloudController {
 		});
 
 		return googleEvents;
-	}
-
-	injectPath(pluginPath: string) {
-		this._pluginPath = pluginPath;
 	}
 
 	injectSettings(settings: SettingInterface) {

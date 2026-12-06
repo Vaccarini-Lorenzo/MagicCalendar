@@ -1,11 +1,7 @@
-import {Plugin} from 'obsidian';
+import {normalizePath, Notice, Plugin} from "obsidian";
 import {StatusModal} from "./modal";
-import {PluginValue} from "@codemirror/view";
 import {Misc} from "../misc/misc";
-import {join} from "path";
 import {AppSetting, DEFAULT_SETTINGS, SettingInterface} from "./appSetting";
-import {randomBytes} from "crypto";
-import nplController from "../controllers/nlpController";
 import nlpController from "../controllers/nlpController";
 import safeController from "../controllers/safeController";
 import eventController from "../controllers/eventController";
@@ -17,73 +13,88 @@ import {CloudStatus} from "../model/cloudCalendar/cloudStatus";
 import {GoogleCalendarController} from "../controllers/googleCalendarController";
 import nlpPlugin from "./nlpExtension";
 import {iCalendarController} from "../controllers/iCalendarController";
+import {logger} from "../misc/logger";
 
-export default class MagicCalendar extends Plugin implements PluginValue{
-	private _cloudController: CloudController;
+export default class MagicCalendar extends Plugin {
+	private _cloudController: CloudController | undefined;
 	private _cloudEventFactory: CloudEventFactory;
 	private _appSetting: AppSetting;
 	declare settings: SettingInterface;
-	private _pluginPath: string;
 	private _statusModal: StatusModal;
 
 	async onload() {
-
 		await this.initSettings();
-
 		this.injectDependencies();
-
-		this.initState();
-
+		await this.initState();
 		this.manageRegistrations();
-
 		await this.checkLogin();
-
 	}
 
 	private async initSettings() {
 		this._appSetting = new AppSetting(this.app, this);
 		await this.loadSettings();
+		logger.setDebugMode(this.settings.debugMode);
 		this.addSettingTab(this._appSetting);
-		await this.checkEncryption();
 	}
 
 	private injectDependencies() {
-		const basePath = (this.app.vault.adapter as any).basePath
-		this._pluginPath = join(basePath, this.manifest.dir)
+		const pluginDir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
+		const processedEventsPath = normalizePath(`${pluginDir}/processed-events.json`);
+
 		this._cloudEventFactory = new CloudEventFactory(this.settings);
-		nlpController.injectPath(this._pluginPath);
 		nlpController.injectSettings(this.settings);
-		safeController.injectPath(this._pluginPath);
-		safeController.injectSettings(this.settings);
+
+		safeController.injectSecretStorage(this.app.secretStorage);
 		safeController.injectCalendarProvider(this.settings.calendarProvider);
-		eventController.injectPath(this._pluginPath);
+
+		eventController.injectStorage(this.app.vault.adapter, processedEventsPath);
 		eventController.injectCloudControllerFactory(this._cloudEventFactory);
 	}
 
-	private initState() {
+	private async initState() {
 		Misc.app = this.app;
-		Misc.fetchCred();
-		nplController.init();
-		eventController.init();
-		this._statusModal = new StatusModal(this.app, this.selectProviderCallback, this.submitCredentialsCallback, this.submitMfaCallback, this);
+		nlpController.init();
+		await eventController.init();
+		this._statusModal = new StatusModal(
+			this.app,
+			this.selectProviderCallback,
+			this.submitCredentialsCallback,
+			this.submitMfaCallback
+		);
 		this.updateStatus(CloudStatus.NOT_STARTED);
 	}
 
-	private manageRegistrations(){
-		this.registerEditorExtension(nlpPlugin)
+	private manageRegistrations() {
+		this.registerEditorExtension(nlpPlugin);
 		this.registerMarkdownPostProcessor(calendarViewController.getMarkdownPostProcessor);
 		this.addRibbonIcon("calendar-clock", "MagicCalendar", () => {
 			this._statusModal.open();
 		});
+		this.addCommand({
+			id: "open-status-modal",
+			name: "Open account & sync status",
+			callback: () => {
+				this._statusModal.open();
+			},
+		});
+		this.addCommand({
+			id: "refresh-calendar-views",
+			name: "Refresh inline calendar views",
+			callback: async () => {
+				await calendarViewController.postProcessorUpdate();
+				new Notice("MagicCalendar views refreshed.");
+			},
+		});
 	}
 
 	async checkLogin() {
-		if(safeController.checkSafe()){
-			const auth = safeController.getCredentials();
-			this.inferCalendar(auth);
-			const cloudStatus = await this._cloudController.tryAuthentication(auth);
-			this.updateStatus(cloudStatus);
-		}
+		if (!safeController.checkSafe()) return;
+		const auth = safeController.getCredentials();
+		this.inferCalendar(auth);
+		if (!this._cloudController) return;
+		this._cloudController.injectSettings?.(this.settings);
+		const cloudStatus = await this._cloudController.tryAuthentication(auth);
+		this.updateStatus(cloudStatus);
 	}
 
 	private inferCalendar(auth: Map<string, string>) {
@@ -92,91 +103,82 @@ export default class MagicCalendar extends Plugin implements PluginValue{
 		else if (auth.get("magicCalendarSyncUsername") != undefined) this._cloudController = new iCalendarController();
 	}
 
-	async onunload() {
-		Misc.bindListeners.forEach(bindListener => {
-			bindListener.doc.removeEventListener(bindListener.type, bindListener.eventCallback);
-		})
+	onunload() {
+		calendarViewController.clearActiveViews();
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const raw = (await this.loadData()) as Partial<SettingInterface> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, raw ?? {});
 	}
 
 	async saveSettings() {
 		await this.saveData(this.settings);
 	}
 
-	private updateStatus(status: CloudStatus){
+	private updateStatus(status: CloudStatus) {
 		this._statusModal.updateModal(status);
-		if (status == CloudStatus.PROVIDER_SELECTED || status == CloudStatus.LOGGED){
+		if (status == CloudStatus.PROVIDER_SELECTED || status == CloudStatus.LOGGED) {
 			eventController.injectCloudController(this._cloudController);
 			this._statusModal.selectedProvider = this.settings.calendarProvider;
-			this.updateSettings();
+			void this.updateSettings();
 		}
-		if (status == CloudStatus.LOGGED){
+		if (status == CloudStatus.LOGGED && this._cloudController) {
 			this._cloudController.preloadData().then(() => {
-				this._appSetting.updateCalendarDropdown(this._cloudController.getCalendarNames());
+				this._appSetting.updateCalendarDropdown(this._cloudController?.getCalendarNames() ?? []);
+			}).catch((err: unknown) => {
+				logger.error("Failed preloading calendar data", err);
 			});
 			this._cloudController.managePushNotifications();
 		}
 	}
 
-	private async selectProviderCallback(calendarProvider: CalendarProvider, ref: any){
-		ref.settings.calendarProvider = calendarProvider;
-		if (calendarProvider == CalendarProvider.NOT_SELECTED){
-			ref._cloudController = undefined;
-			ref.deleteCredentials();
-			await ref.saveSettings();
-			ref.updateStatus(CloudStatus.NOT_STARTED);
+	private selectProviderCallback = async (calendarProvider: CalendarProvider) => {
+		this.settings.calendarProvider = calendarProvider;
+		safeController.injectCalendarProvider(calendarProvider);
+
+		if (calendarProvider == CalendarProvider.NOT_SELECTED) {
+			this._cloudController = undefined;
+			eventController.injectCloudController(undefined);
+			safeController.clearAllCredentials();
+			await this.saveSettings();
+			this.updateStatus(CloudStatus.NOT_STARTED);
 			return;
 		}
-		ref._cloudController = ref.getCloudController(calendarProvider);
-		ref._cloudController.injectPath(ref._pluginPath);
-		ref._cloudController.injectSettings(ref.settings);
 
-		await ref.saveSettings();
-		ref.updateStatus(CloudStatus.PROVIDER_SELECTED);
-	}
-	
-	private async submitCredentialsCallback(submitObject: any, ref: any): Promise<boolean> {
-		const status = await ref._cloudController.tryAuthentication(submitObject);
-		ref.updateStatus(status);
+		this._cloudController = this.getCloudController(calendarProvider);
+		this._cloudController?.injectSettings?.(this.settings);
+
+		await this.saveSettings();
+		this.updateStatus(CloudStatus.PROVIDER_SELECTED);
+	};
+
+	private submitCredentialsCallback = async (submitObject: Map<string, string> | null): Promise<boolean> => {
+		if (!this._cloudController) return false;
+		const status = await this._cloudController.tryAuthentication(submitObject);
+		this.updateStatus(status);
 		return status != CloudStatus.ERROR;
-	}
+	};
 
-	private async submitMfaCallback(code: string, ref: any): Promise<boolean> {
-		const status = await ref._cloudController.MFACallback(code);
-		ref.updateStatus(status);
+	private submitMfaCallback = async (code: string): Promise<boolean> => {
+		if (!this._cloudController?.MFACallback) return false;
+		const status = await this._cloudController.MFACallback(code);
+		this.updateStatus(status);
 		return status != CloudStatus.ERROR;
-	}
+	};
 
-	private async checkEncryption(){
-		if (this.settings.key == "none" || this.settings.iv == "none"){
-			const key = randomBytes(32);
-			const iv = randomBytes(16);
-			this.settings.key = key.toString("hex");
-			this.settings.iv = iv.toString("hex");
-			this._appSetting.updateEncryption(this.settings.key, this.settings.iv);
-			await this.saveSettings();
-		}
-	}
-
-	public async updateSettings(){
-		safeController.injectSettings(this.settings);
+	public async updateSettings() {
+		logger.setDebugMode(this.settings.debugMode);
+		safeController.injectCalendarProvider(this.settings.calendarProvider);
 		nlpController.injectSettings(this.settings);
-		this._cloudController.injectSettings(this.settings);
+		this._cloudController?.injectSettings?.(this.settings);
 		this._cloudEventFactory.injectSettings(this.settings);
 		await this.saveSettings();
 	}
 
-	private getCloudController(calendarProvider: CalendarProvider) {
+	private getCloudController(calendarProvider: CalendarProvider): CloudController | undefined {
 		if (calendarProvider == CalendarProvider.APPLE) return new iCalendarController();
-		else if (calendarProvider == CalendarProvider.GOOGLE) return new GoogleCalendarController();
-	}
-
-	private deleteCredentials(){
-		Misc.credentialKeyList.forEach(key => {
-			if(localStorage.getItem(key) != undefined) localStorage.removeItem(key);
-		})
+		if (calendarProvider == CalendarProvider.GOOGLE) return new GoogleCalendarController();
+		return undefined;
 	}
 }

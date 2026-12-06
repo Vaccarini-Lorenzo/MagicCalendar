@@ -14,7 +14,6 @@ import ICloudMisc from "../iCloudJs/iCloudMisc";
 
 export class iCalendarController implements CloudController {
 	private _iCloud: iCloudService;
-	private _pluginPath: string;
 	private _calendars: iCloudCalendarCollection[];
 	private _calendarService: iCloudCalendarService;
 	private _tagHash: Map<number, Event>;
@@ -43,10 +42,6 @@ export class iCalendarController implements CloudController {
 			console.warn(e.message);
 			return this.convertToCloudStatus(iCloudServiceStatus.Error);
 		}
-	}
-
-	injectPath(pluginPath: string){
-		this._pluginPath = pluginPath;
 	}
 
 	injectSettings(appSettings: SettingInterface){

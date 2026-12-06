@@ -53,7 +53,7 @@ export class iCloudAuthenticationStore {
 
 	loadTrustToken(_account: string) {
 		try {
-			this.trustToken = safeController.decrypt(localStorage.getItem("trustToken"));
+			this.trustToken = safeController.getSecret("trustToken") ?? undefined;
 		} catch (e) {
 			console.debug("[icloud] Unable to load trust token:", String(e));
 		}
@@ -61,7 +61,9 @@ export class iCloudAuthenticationStore {
 
 	writeTrustToken(_account: string) {
 		try {
-			localStorage.setItem("trustToken", safeController.encrypt(this.trustToken));
+			if (this.trustToken) {
+				safeController.setSecret("trustToken", this.trustToken);
+			}
 		} catch (e) {
 			console.warn("[icloud] Unable to write trust token:", String(e));
 		}

@@ -1,82 +1,109 @@
+import {MarkdownPostProcessorContext} from "obsidian";
 import eventController from "./eventController";
 import {DateRange} from "../model/dateRange";
 import {CalendarView} from "../plugin/calendarView";
 import {CloudEvent} from "../model/events/cloudEvent";
-import {MarkdownView} from "obsidian";
 import {CalendarViewData} from "../model/calendarViewData";
-import {Misc} from "../misc/misc";
+import {logger} from "../misc/logger";
+
+interface ParsedMagicBlock {
+	codeBlock: HTMLElement;
+	from: string;
+	to: string;
+}
 
 class CalendarViewController {
 	cloudEventUUIDMap: Map<string, CloudEvent> = new Map<string, CloudEvent>();
+	private readonly activeViews: Set<CalendarView> = new Set<CalendarView>();
 
-	async getMarkdownPostProcessor(element, context){
+	getMarkdownPostProcessor = async (element: HTMLElement, context: MarkdownPostProcessorContext) => {
 		const codeblocks = element.querySelectorAll("code");
-		const codeComponents = calendarViewController.processCodeBlocks(codeblocks);
-		calendarViewController.removeOldNodes(element);
-		if (codeComponents.length == 0) return null;
-		for (let i=0; i<codeComponents.length; i++){
-			const codeComponent = codeComponents[i];
-			const eventList = await calendarViewController.getEventList(codeComponent);
-			if (!eventList) return;
-			eventList.forEach((cloudEvent) => calendarViewController.cloudEventUUIDMap.set(cloudEvent.cloudEventUUID, cloudEvent));
-			const calendarViewData = new CalendarViewData(new DateRange(new Date(codeComponent.from), new Date(codeComponent.to)), eventList);
-			if (!codeComponent.codeBlock) return null;
-			const calendarView = new CalendarView(codeComponent.codeBlock, calendarViewData, calendarViewController.dropCallback);
+		const codeComponents = this.processCodeBlocks(codeblocks);
+		this.removeOldNodes(element);
+		if (codeComponents.length == 0) return;
+
+		for (const codeComponent of codeComponents) {
+			const calendarViewData = await this.loadViewData(codeComponent.from, codeComponent.to);
+			if (!calendarViewData || !codeComponent.codeBlock) continue;
+
+			const calendarView = new CalendarView(
+				codeComponent.codeBlock,
+				calendarViewData,
+				() => this.loadViewData(codeComponent.from, codeComponent.to),
+				this.dropCallback,
+				view => this.activeViews.add(view),
+				view => this.activeViews.delete(view)
+			);
 			context.addChild(calendarView);
 		}
-	}
+	};
 
-	dropCallback(cloudEventUUID: string, updateMap: Map<string, string>){
-		const cloudEvent = calendarViewController.cloudEventUUIDMap.get(cloudEventUUID) as CloudEvent;
-		eventController.updateCloudEvent(cloudEvent, updateMap);
-	}
+	dropCallback = (cloudEventUUID: string, updateMap: Map<string, string>) => {
+		const cloudEvent = this.cloudEventUUIDMap.get(cloudEventUUID);
+		if (!cloudEvent) {
+			logger.warn(`Dropped event '${cloudEventUUID}' not found in map`);
+			return;
+		}
+		void eventController.updateCloudEvent(cloudEvent, updateMap);
+	};
 
-	processCodeBlocks(codeBlocks): {codeBlock, from, to}[] {
-		const codeComponents = [];
+	processCodeBlocks(codeBlocks: NodeListOf<HTMLElement>): ParsedMagicBlock[] {
+		const codeComponents: ParsedMagicBlock[] = [];
 		if (codeBlocks.length == 0) return codeComponents;
+
 		codeBlocks.forEach(codeBlock => {
 			const codeText = codeBlock.innerText.replaceAll(" ", "");
 			const isMagicCalendar = codeText.substring(0, 7) == "<magic>";
-			if (!isMagicCalendar) return null;
-			let from = calendarViewController.matchRegex("from:", codeText);
-			if(from == undefined) return null;
+			if (!isMagicCalendar) return;
+
+			let from = this.matchRegex("from:", codeText);
+			if (from == undefined) return;
 			from = from.replaceAll("from:", "");
-			let to = calendarViewController.matchRegex("to:", codeText);
-			if(to == undefined) to = from;
+
+			let to = this.matchRegex("to:", codeText);
+			if (to == undefined) to = from;
 			else to = to.replaceAll("to:", "");
-			codeComponents.push({codeBlock, from, to})
-		})
+
+			codeComponents.push({codeBlock, from, to});
+		});
 
 		return codeComponents;
 	}
 
-	async postProcessorUpdate() {
-		const markdownLeaves = Misc.app.workspace.getLeavesOfType("markdown")
-			.filter(leaf => (leaf.view as MarkdownView).previewMode.renderer.sections
-				.filter(s => s.el.querySelector('table.magicCalendarTable')));
-		if (markdownLeaves.length == 0) return;
-		const leaf = markdownLeaves[0];
-		const view = <MarkdownView>leaf.view;
-		const sections = view.previewMode.renderer.sections.filter(s => s.el.querySelector('table.magicCalendarTable'));
-		if (sections.length == 0) return;
-		sections[0].rendered = false;
-		view.previewMode.renderer.queueRender();
+	async postProcessorUpdate(): Promise<void> {
+		logger.debug(`Refreshing ${this.activeViews.size} mounted calendar view(s)`);
+		const refreshTasks = Array.from(this.activeViews).map(view =>
+			view.refresh().catch(err => logger.error("Failed refreshing calendar view", err))
+		);
+		await Promise.all(refreshTasks);
 	}
 
-	private removeOldNodes(element) {
-		const oldNodes = Array.from(element.querySelectorAll('p').values()).filter(p => (p as HTMLElement).querySelectorAll("table.magicCalendarTable").length > 0) as HTMLElement[];
-		oldNodes.forEach(oldNode => oldNode.parentNode.removeChild(oldNode));
+	clearActiveViews(): void {
+		this.activeViews.clear();
 	}
 
-	private matchRegex(prefix, text): string | undefined{
-		// Constructing the regular expression pattern
+	private async loadViewData(from: string, to: string): Promise<CalendarViewData | null> {
+		const eventList = await this.getEventList({from, to});
+		if (!eventList) return null;
+		eventList.forEach(cloudEvent => this.cloudEventUUIDMap.set(cloudEvent.cloudEventUUID, cloudEvent));
+		return new CalendarViewData(new DateRange(new Date(from), new Date(to)), eventList);
+	}
+
+	private removeOldNodes(element: HTMLElement) {
+		const oldNodes = Array.from(element.querySelectorAll("p").values()).filter(
+			p => (p as HTMLElement).querySelectorAll("table.magicCalendarTable").length > 0
+		) as HTMLElement[];
+		oldNodes.forEach(oldNode => oldNode.parentNode?.removeChild(oldNode));
+	}
+
+	private matchRegex(prefix: string, text: string): string | undefined {
 		const pattern = `${prefix}\\d{4}(\\/|-)\\d{1,2}(\\/|-)\\d{1,2}`;
 		const matches = text.replaceAll(" ", "").match(pattern);
 		if (matches == null) return undefined;
 		return matches.filter(match => match.length > 4).first();
 	}
 
-	private async getEventList(codeComponents: { from; to }): Promise<CloudEvent[] | []> {
+	private async getEventList(codeComponents: {from: string; to: string}): Promise<CloudEvent[]> {
 		const dateRange = new DateRange(new Date(codeComponents.from), new Date(codeComponents.to));
 		return await eventController.getEventsFromRange(dateRange);
 	}

@@ -13,38 +13,19 @@ export class CalendarViewHTML {
 	dropCallback: (cloudEventUUID: string, updateMap: Map<string, string>) => void;
 
 	constructor(containerEl: HTMLElement, calendarViewData: CalendarViewData, dropCallback: (cloudEventUUID, updateMap) => void) {
-		this.removeListeners(containerEl);
 		this.dropCallback = dropCallback;
 		this.calendarViewData = calendarViewData;
 		this.paletteNumber = 22;
 		this.paletteIndex = 0;
 		this.numOfEvents = this.calendarViewData.calendarViewDetails.length;
-		const paletteEventRatio = Math.round(this.paletteNumber / this.numOfEvents);
+		const paletteEventRatio = this.numOfEvents > 0 ? Math.round(this.paletteNumber / this.numOfEvents) : 1;
 		this.paletteIndexIncrease = paletteEventRatio == 0 ? 1 : paletteEventRatio;
 		this.consecutiveOverlapIndex = 0;
 		this.html = this.getHTML(containerEl);
-		this.addListeners(containerEl);
-	}
-
-
-	private removeListeners(containerEl: HTMLElement){
-		Misc.bindListeners.forEach(bindListener => {
-			containerEl.doc.removeEventListener(bindListener.type, bindListener.eventCallback);
-		})
-	}
-
-	private addListeners(containerEl: HTMLElement){
-		const dropBind = this.drop.bind(this);
-		containerEl.doc.addEventListener("dragover", this.allowDrop);
-		containerEl.doc.addEventListener("drop", dropBind);
-		Misc.bindListeners.push({type: "dragover", doc: containerEl.doc, eventCallback: this.allowDrop});
-		Misc.bindListeners.push({type: "drop", doc: containerEl.doc, eventCallback: dropBind});
 	}
 
 	private getHTML(containerEl: HTMLElement): HTMLElement{
-		const wrapper = containerEl.createEl("div");
-		wrapper.addClass("magicCalendarTableWrapper")
-		const table = wrapper.createEl("table");
+		const table = containerEl.createEl("table");
 		table.addClass("magicCalendarTable");
 		this.generateHeaders(table, true);
 		this.generateRows(table)
@@ -171,7 +152,7 @@ export class CalendarViewHTML {
 		event.dataTransfer.setData("classList", JSON.stringify(Array.from(event.target.classList)));
 	}
 
-	private allowDrop(event) {
+	allowDrop(event: DragEvent) {
 		event.preventDefault();
 	}
 
