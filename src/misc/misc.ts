@@ -1,57 +1,43 @@
 import {App} from "obsidian";
 import {CloudEvent} from "../model/events/cloudEvent";
-import iCloudMisc from "../iCloudJs/iCloudMisc";
 import * as net from "net";
 
 export class Misc {
 	static app: App;
 	static dragEvent: any;
-	static credentials: {client_id: string; client_secret: string} | undefined;
 
-	static sleep(ms: number) {
+	static sleep(ms: number): Promise<void> {
 		return new Promise(resolve => {
 			setTimeout(resolve, ms);
 		});
 	}
 
-	static isLowerCase(str: string) {
+	static isLowerCase(str: string): boolean {
 		return str === str.toLowerCase() && str !== str.toUpperCase();
 	}
 
 	static fromSingleToDoubleDigit(num: number): string {
-		if (num.toString().length == 1) return `0${num}`;
-		return num.toString();
+		return num < 10 ? `0${num}` : num.toString();
 	}
 
-	static getCurrentFilePath() {
+	static getCurrentFilePath(): string {
 		const activeFile = Misc.app.workspace.getActiveFile();
 		return activeFile == undefined ? "none" : activeFile.path;
 	}
 
-	static getDateFromICloudArray(array: number[]) {
-		return new Date(`${array[1]}-${array[2]}-${array[3]} ${array[4]}:${array[5]}`);
-	}
-
-	static sortCloudEventList(events: CloudEvent[]) {
+	static sortCloudEventList(events: CloudEvent[]): CloudEvent[] {
 		return events.sort((a, b) => a.cloudEventStartDate.getTime() - b.cloudEventEndDate.getTime());
 	}
 
-	static generateICloudUUID(): string {
-		const maxIntEightNibbles = 4294967295;
-		const maxIntFourNibbles = 65535;
-		const maxIntTwelveNibbles = 281474976710655;
-		const firstUUID = iCloudMisc.getRandomHex(maxIntEightNibbles);
-		const secondUUID = iCloudMisc.getRandomHex(maxIntFourNibbles);
-		const thirdUUID = iCloudMisc.getRandomHex(maxIntFourNibbles);
-		const fourthUUID = iCloudMisc.getRandomHex(maxIntFourNibbles);
-		const lastUUID = iCloudMisc.getRandomHex(maxIntTwelveNibbles);
-		return `${firstUUID}-${secondUUID}-${thirdUUID}-${fourthUUID}-${lastUUID}`;
-	}
-
-	static generateGoogleCloudUUID(): string {
-		const maxIntEightNibbles = 4294967295;
-		const firstUUID = iCloudMisc.getRandomHex(maxIntEightNibbles);
-		return `${firstUUID}`;
+	static generateUUID(): string {
+		if (typeof globalThis.crypto?.randomUUID === "function") {
+			return globalThis.crypto.randomUUID();
+		}
+		return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+			const r = (Math.random() * 16) | 0;
+			const v = c === "x" ? r : (r & 0x3) | 0x8;
+			return v.toString(16);
+		});
 	}
 
 	static generateCellID(dateString: string, i: number): string {
@@ -69,7 +55,7 @@ export class Misc {
 		return Math.round(minutes / 30);
 	}
 
-	static getStartDateFromCellID(id: string) {
+	static getStartDateFromCellID(id: string): Date {
 		return new Date(id);
 	}
 
@@ -79,11 +65,13 @@ export class Misc {
 	}
 
 	static async getPortFree(): Promise<number> {
-		return new Promise(res => {
+		return new Promise((resolve, reject) => {
 			const srv = net.createServer();
-			srv.listen(0, () => {
-				const port = (srv.address() as net.AddressInfo).port;
-				srv.close(() => res(port));
+			srv.on("error", reject);
+			srv.listen(0, "127.0.0.1", () => {
+				const address = srv.address() as net.AddressInfo;
+				const port = address.port;
+				srv.close(() => resolve(port));
 			});
 		});
 	}

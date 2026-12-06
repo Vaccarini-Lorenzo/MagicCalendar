@@ -1,5 +1,4 @@
-import {requestUrl} from "obsidian";
-import {CloudController} from "./cloudController";
+import {CalendarInfo, CloudController} from "./cloudController";
 import {DateRange} from "../model/dateRange";
 import {CloudEvent} from "../model/events/cloudEvent";
 import {CloudStatus} from "../model/cloudCalendar/cloudStatus";
@@ -8,178 +7,233 @@ import {GoogleCalendar} from "../model/cloudCalendar/googleCalendar";
 import {GoogleCalendarEvent} from "../model/events/googleCalendarEvent";
 import {SettingInterface} from "../plugin/appSetting";
 import {GoogleAuthenticator, refreshGoogleAccessToken} from "./googleAuthenticator";
-import {Misc} from "../misc/misc";
 import calendarViewController from "./calendarViewController";
+import cacheController from "./cacheController";
+import {logger} from "../misc/logger";
+import {
+	GOOGLE_TOKEN_EXPIRY_BUFFER_MS,
+	googleApiRequest,
+	GoogleAuthState,
+	parseGoogleEventDates,
+	toGoogleEventPayload,
+} from "../google/googleApi";
 
-const GOOGLE_CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3";
-
-interface GoogleAuthState {
-	clientId: string;
-	clientSecret: string;
-	refreshToken: string;
-	accessToken: string;
-}
+export {parseGoogleEventDates};
 
 export class GoogleCalendarController implements CloudController {
 	private readonly _scopes: string[];
-	private _authState: GoogleAuthState | null;
-	private _calendars: GoogleCalendar[];
-	private _currentCalendarName: string;
-	private _currentCalendarId: string;
-	private _settings: SettingInterface;
-	private _channelId: string;
+	private _authState: GoogleAuthState | null = null;
+	private _calendars: GoogleCalendar[] = [];
+	private _currentCalendarId = "";
+	private _settings: SettingInterface | undefined;
+	private _lastError: string | null = null;
+	private _pollTimer: ReturnType<typeof setInterval> | null = null;
 
 	constructor() {
 		this._scopes = [
 			"https://www.googleapis.com/auth/calendar.readonly",
 			"https://www.googleapis.com/auth/calendar.events",
 		];
-		this._authState = null;
-		this._calendars = [];
-		this._channelId = Misc.generateGoogleCloudUUID();
 	}
 
-	async managePushNotifications() {
-		// Push notifications require an HTTPS webhook server (not supported locally)
+	getLastError(): string | null {
+		return this._lastError;
 	}
 
-	private async apiRequest<T>(path: string, method = "GET", body?: unknown): Promise<{status: number; data: T}> {
+	startPolling(onUpdate: () => void, intervalMs: number): void {
+		this.stopPolling();
+		if (intervalMs <= 0) return;
+		this._pollTimer = setInterval(() => {
+			cacheController.invalidate();
+			onUpdate();
+		}, intervalMs);
+	}
+
+	stopPolling(): void {
+		if (this._pollTimer !== null) {
+			clearInterval(this._pollTimer);
+			this._pollTimer = null;
+		}
+	}
+
+	private requireAuthState(): GoogleAuthState {
 		if (!this._authState) {
-			throw new Error("Google Calendar client is not authenticated");
+			throw new Error("Google Calendar client is not authenticated.");
 		}
+		return this._authState;
+	}
 
-		const send = (accessToken: string) =>
-			requestUrl({
-				url: `${GOOGLE_CALENDAR_API_BASE}${path}`,
-				method,
-				headers: {
-					Authorization: `Bearer ${accessToken}`,
-				},
-				contentType: body !== undefined ? "application/json" : undefined,
-				body: body !== undefined ? JSON.stringify(body) : undefined,
-				throw: false,
-			});
+	private resolveActiveCalendarId(): string {
+		if (this._currentCalendarId) return this._currentCalendarId;
+		const primary = this._calendars.find(c => c.primary) ?? this._calendars[0];
+		return primary?.id ?? "primary";
+	}
 
-		let response = await send(this._authState.accessToken);
-
-		if (response.status === 401 && this._authState.refreshToken) {
-			const refreshed = await refreshGoogleAccessToken(
-				this._authState.clientId,
-				this._authState.clientSecret,
-				this._authState.refreshToken
-			);
-			this._authState.accessToken = refreshed.access_token;
-			response = await send(this._authState.accessToken);
-		}
-
-		return {status: response.status, data: response.json as T};
+	private resolveTimeZone(): string {
+		return this._settings?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
 	}
 
 	async pushEvent(cloudEvent: CloudEvent): Promise<boolean> {
-		const calendarId = encodeURIComponent(this._currentCalendarId || this._currentCalendarName);
-		const response = await this.apiRequest(
-			`/calendars/${calendarId}/events`,
-			"POST",
-			cloudEvent as GoogleCalendarEvent
-		);
-		return response.status === 200;
+		const calendarId = encodeURIComponent(this.resolveActiveCalendarId());
+		const payload = toGoogleEventPayload(cloudEvent, this.resolveTimeZone());
+		const response = await googleApiRequest(this.requireAuthState(), `/calendars/${calendarId}/events`, "POST", payload);
+		if (response.status >= 200 && response.status < 300) {
+			cacheController.invalidate();
+			return true;
+		}
+		return false;
 	}
 
 	async updateEvent(cloudEvent: CloudEvent): Promise<boolean> {
-		const calendarId = encodeURIComponent(this._currentCalendarId || this._currentCalendarName);
-		const eventId = encodeURIComponent((cloudEvent as GoogleCalendarEvent).id);
-		const response = await this.apiRequest(
+		const calendarId = encodeURIComponent(this.resolveActiveCalendarId());
+		const eventId = encodeURIComponent((cloudEvent as GoogleCalendarEvent).id || cloudEvent.cloudEventUUID);
+		const payload = toGoogleEventPayload(cloudEvent, this.resolveTimeZone());
+		const response = await googleApiRequest(
+			this.requireAuthState(),
 			`/calendars/${calendarId}/events/${eventId}`,
 			"PATCH",
-			cloudEvent as GoogleCalendarEvent
+			payload
 		);
-		calendarViewController.postProcessorUpdate();
-		return response.status === 200;
+		if (response.status >= 200 && response.status < 300) {
+			cacheController.invalidate();
+			void calendarViewController.postProcessorUpdate();
+			return true;
+		}
+		return false;
 	}
 
-	async getEvents(missedDateRange: DateRange): Promise<CloudEvent[]> {
-		const calendarId = encodeURIComponent(this._currentCalendarId || this._currentCalendarName);
+	async deleteEvent(cloudEvent: CloudEvent): Promise<boolean> {
+		const calendarId = encodeURIComponent(this.resolveActiveCalendarId());
+		const eventId = encodeURIComponent((cloudEvent as GoogleCalendarEvent).id || cloudEvent.cloudEventUUID);
+		const response = await googleApiRequest(
+			this.requireAuthState(),
+			`/calendars/${calendarId}/events/${eventId}`,
+			"DELETE"
+		);
+		if (response.status >= 200 && response.status < 300) {
+			cacheController.invalidate();
+			return true;
+		}
+		return false;
+	}
+
+	async getEvents(dateRange: DateRange): Promise<CloudEvent[]> {
+		const calendarId = encodeURIComponent(this.resolveActiveCalendarId());
 		const params = new URLSearchParams({
 			orderBy: "startTime",
 			singleEvents: "true",
-			timeMax: missedDateRange.end.toISOString(),
-			timeMin: missedDateRange.start.toISOString(),
+			timeMax: dateRange.end.toISOString(),
+			timeMin: dateRange.start.toISOString(),
 		});
 
-		const response = await this.apiRequest<{items?: GoogleCalendarEvent[]}>(
+		const response = await googleApiRequest<{items?: GoogleCalendarEvent[]}>(
+			this.requireAuthState(),
 			`/calendars/${calendarId}/events?${params.toString()}`
 		);
+		if (response.status < 200 || response.status >= 300) {
+			return [];
+		}
+
 		const googleEvents = response.data.items ?? [];
-
-		googleEvents.forEach(googleEvent => {
-			const cloudEventStartDate = googleEvent.start.dateTime
-				? new Date(googleEvent.start.dateTime)
-				: new Date(`${googleEvent.start.date} 00:00`);
-			const cloudEventEndDate = googleEvent.end.dateTime
-				? new Date(googleEvent.end.dateTime)
-				: new Date(`${googleEvent.end.date} 23:59`);
-
+		for (const googleEvent of googleEvents) {
+			const parsed = parseGoogleEventDates(googleEvent);
 			googleEvent.cloudEventUUID = googleEvent.id;
-			googleEvent.cloudEventTitle = googleEvent.summary;
-			googleEvent.cloudEventStartDate = cloudEventStartDate;
-			googleEvent.cloudEventEndDate = cloudEventEndDate;
-		});
-
+			googleEvent.cloudEventTitle = googleEvent.summary || "(Untitled)";
+			googleEvent.cloudEventStartDate = parsed.start;
+			googleEvent.cloudEventEndDate = parsed.end;
+			googleEvent.allDay = parsed.allDay;
+		}
 		return googleEvents;
 	}
 
-	injectSettings(settings: SettingInterface) {
+	injectSettings(settings: SettingInterface): void {
 		this._settings = settings;
-		if (this._calendars.length === 0) {
-			this._currentCalendarName = this._settings.calendar;
-			return;
-		}
-		const currentCalendar = this._calendars.find(calendar => calendar.summary === this._settings.calendar);
-		if (currentCalendar) {
-			this._currentCalendarName = currentCalendar.summary;
-			this._currentCalendarId = currentCalendar.id;
-		} else {
-			console.warn("Could not inject settings: Current calendar not found");
-		}
+		this.syncSelectedCalendar();
 	}
 
-	async tryAuthentication(auth: Map<string, string>): Promise<CloudStatus> {
-		if (auth) {
+	async tryAuthentication(auth: Map<string, string> | null): Promise<CloudStatus> {
+		this._lastError = null;
+		if (auth && auth.get("refreshToken")) {
 			return await this.manageTokenValidity(auth);
 		}
-		const googleAuthenticator = new GoogleAuthenticator(this._scopes);
-		const result = await googleAuthenticator.authenticate();
-		if (result.tokens?.access_token) {
-			const credentialMap = new Map<string, string>();
-			credentialMap.set("clientId", result.clientId);
-			credentialMap.set("clientSecret", result.clientSecret);
-			credentialMap.set("refreshToken", result.tokens.refresh_token ?? "");
-			credentialMap.set("tokenType", "authorized_user");
-			credentialMap.set("accessToken", result.tokens.access_token);
 
+		const clientId = auth?.get("clientId")?.trim() || safeController.getSecret("clientId")?.trim() || "";
+		const clientSecret = auth?.get("clientSecret")?.trim() || safeController.getSecret("clientSecret")?.trim() || "";
+		if (!clientId || !clientSecret) {
+			this._lastError = "Enter your Google OAuth Client ID and Client Secret first.";
+			return CloudStatus.ERROR;
+		}
+
+		try {
+			const authenticator = new GoogleAuthenticator(this._scopes, {clientId, clientSecret});
+			const result = await authenticator.authenticate();
+
+			if (!result.tokens.refresh_token) {
+				this._lastError =
+					"Google did not return a refresh token. Remove MagicCalendar from your Google Account permissions and try again.";
+				return CloudStatus.ERROR;
+			}
+
+			const credentialMap = new Map<string, string>([
+				["clientId", result.clientId],
+				["clientSecret", result.clientSecret],
+				["refreshToken", result.tokens.refresh_token],
+				["tokenType", "authorized_user"],
+				["accessToken", result.tokens.access_token],
+				["expiresAt", String(result.expiresAt)],
+			]);
 			safeController.storeCredentials(credentialMap);
+
 			this._authState = {
 				clientId: result.clientId,
 				clientSecret: result.clientSecret,
-				refreshToken: result.tokens.refresh_token ?? "",
+				refreshToken: result.tokens.refresh_token,
 				accessToken: result.tokens.access_token,
+				expiresAt: result.expiresAt,
 			};
 			return CloudStatus.LOGGED;
+		} catch (e) {
+			const message = e instanceof Error ? e.message : String(e);
+			this._lastError = message;
+			logger.error("Google OAuth login failed", e);
+			return CloudStatus.ERROR;
 		}
-		return CloudStatus.ERROR;
 	}
 
-	async preloadData() {
-		const response = await this.apiRequest<{items?: GoogleCalendar[]}>("/users/me/calendarList");
+	async preloadData(): Promise<void> {
+		const response = await googleApiRequest<{items?: GoogleCalendar[]}>(
+			this.requireAuthState(),
+			"/users/me/calendarList"
+		);
+		if (response.status < 200 || response.status >= 300) {
+			throw new Error(`Failed to fetch Google calendars (HTTP ${response.status}).`);
+		}
 		this._calendars = response.data.items ?? [];
-		if (!this._currentCalendarName) return;
-		const currentCalendar = this._calendars.find(calendar => calendar.summary === this._currentCalendarName);
-		if (currentCalendar) this._currentCalendarId = currentCalendar.id;
-		else console.warn("Couldn't find current calendar");
+		this.syncSelectedCalendar();
 	}
 
-	getCalendarNames() {
+	getCalendars(): CalendarInfo[] {
+		return this._calendars.map(calendar => ({
+			id: calendar.id,
+			name: calendar.summary,
+			primary: calendar.primary,
+		}));
+	}
+
+	getCalendarNames(): string[] {
 		return this._calendars.map(calendar => calendar.summary);
+	}
+
+	private syncSelectedCalendar(): void {
+		if (!this._settings || this._calendars.length === 0) return;
+		const match =
+			this._calendars.find(c => c.id === this._settings?.calendar || c.summary === this._settings?.calendar) ??
+			this._calendars.find(c => c.primary) ??
+			this._calendars[0];
+
+		if (match) {
+			this._currentCalendarId = match.id;
+		}
 	}
 
 	private async manageTokenValidity(auth: Map<string, string>): Promise<CloudStatus> {
@@ -187,20 +241,37 @@ export class GoogleCalendarController implements CloudController {
 		const clientSecret = auth.get("clientSecret") ?? "";
 		const refreshToken = auth.get("refreshToken") ?? "";
 		const accessToken = auth.get("accessToken") ?? "";
+		const expiresAt = Number(auth.get("expiresAt") ?? "0");
+
+		if (!clientId || !clientSecret || !refreshToken) {
+			this._lastError = "Missing saved Google OAuth credentials.";
+			return CloudStatus.ERROR;
+		}
+
 		try {
-			if (!clientId || !clientSecret || !refreshToken) {
-				return CloudStatus.ERROR;
+			if (accessToken && expiresAt > Date.now() + GOOGLE_TOKEN_EXPIRY_BUFFER_MS) {
+				this._authState = {clientId, clientSecret, refreshToken, accessToken, expiresAt};
+				return CloudStatus.LOGGED;
 			}
-			const refreshed = await refreshGoogleAccessToken(clientId, clientSecret, refreshToken);
+			const {tokens, expiresAt: refreshedExpiresAt} = await refreshGoogleAccessToken(
+				clientId,
+				clientSecret,
+				refreshToken
+			);
+			safeController.setSecret("accessToken", tokens.access_token);
+			safeController.setSecret("expiresAt", String(refreshedExpiresAt));
 			this._authState = {
 				clientId,
 				clientSecret,
 				refreshToken,
-				accessToken: refreshed.access_token || accessToken,
+				accessToken: tokens.access_token,
+				expiresAt: refreshedExpiresAt,
 			};
-			return this._authState.accessToken ? CloudStatus.LOGGED : CloudStatus.ERROR;
+			return CloudStatus.LOGGED;
 		} catch (e) {
-			console.warn("Error refreshing the token", e);
+			const message = e instanceof Error ? e.message : String(e);
+			this._lastError = message;
+			logger.warn("Error refreshing Google OAuth token", e);
 			return CloudStatus.ERROR;
 		}
 	}

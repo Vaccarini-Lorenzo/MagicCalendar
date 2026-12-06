@@ -7,18 +7,24 @@ export interface SecretStoreBackend {
 }
 
 const SECRET_KEY_TO_ID: Record<string, string> = {
-	magicCalendarSyncUsername: "magic-calendar-icloud-username",
-	magicCalendarSyncPassword: "magic-calendar-icloud-password",
-	trustToken: "magic-calendar-icloud-trust-token",
+	caldavServerUrl: "magic-calendar-caldav-server-url",
+	caldavUsername: "magic-calendar-caldav-username",
+	caldavPassword: "magic-calendar-caldav-password",
 	accessToken: "magic-calendar-google-access-token",
 	refreshToken: "magic-calendar-google-refresh-token",
+	expiresAt: "magic-calendar-google-expires-at",
 	clientId: "magic-calendar-google-client-id",
 	clientSecret: "magic-calendar-google-client-secret",
 	tokenType: "magic-calendar-google-token-type",
+	// Legacy keys kept so clearAllCredentials scrubs any old entries
+	magicCalendarSyncUsername: "magic-calendar-icloud-username",
+	magicCalendarSyncPassword: "magic-calendar-icloud-password",
+	trustToken: "magic-calendar-icloud-trust-token",
 };
 
-const APPLE_KEYS = ["magicCalendarSyncUsername", "magicCalendarSyncPassword"] as const;
-const GOOGLE_KEYS = ["accessToken", "refreshToken", "clientId", "clientSecret", "tokenType"] as const;
+const CALDAV_KEYS = ["caldavServerUrl", "caldavUsername", "caldavPassword"] as const;
+const GOOGLE_REQUIRED_KEYS = ["refreshToken", "clientId", "clientSecret", "tokenType"] as const;
+const GOOGLE_OPTIONAL_KEYS = ["accessToken", "expiresAt"] as const;
 
 export const LEGACY_LOCAL_STORAGE_KEYS = [
 	"magicCalendarSyncUsername",
@@ -78,18 +84,38 @@ export class SafeController {
 			return false;
 		}
 
-		const requiredKeys =
-			this.calendarProvider === CalendarProvider.APPLE ? APPLE_KEYS : GOOGLE_KEYS;
-
-		for (const key of requiredKeys) {
-			const value = this.getSecret(key);
-			if (!value) {
-				this.cachedCredentials.clear();
-				return false;
+		if (
+			this.calendarProvider === CalendarProvider.APPLE ||
+			this.calendarProvider === CalendarProvider.CALDAV
+		) {
+			for (const key of CALDAV_KEYS) {
+				const value = this.getSecret(key);
+				if (!value) {
+					this.cachedCredentials.clear();
+					return false;
+				}
+				this.cachedCredentials.set(key, value);
 			}
-			this.cachedCredentials.set(key, value);
+			return true;
 		}
-		return true;
+
+		if (this.calendarProvider === CalendarProvider.GOOGLE) {
+			for (const key of GOOGLE_REQUIRED_KEYS) {
+				const value = this.getSecret(key);
+				if (!value) {
+					this.cachedCredentials.clear();
+					return false;
+				}
+				this.cachedCredentials.set(key, value);
+			}
+			for (const key of GOOGLE_OPTIONAL_KEYS) {
+				const value = this.getSecret(key);
+				if (value) this.cachedCredentials.set(key, value);
+			}
+			return true;
+		}
+
+		return false;
 	}
 
 	getCredentials(): Map<string, string> {

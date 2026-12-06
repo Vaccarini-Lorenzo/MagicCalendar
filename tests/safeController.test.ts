@@ -21,7 +21,7 @@ function createMemorySecretBackend(): SecretStoreBackend & {store: Map<string, s
 describe("SafeController", () => {
 	it("maps keys to valid lowercase-dashed Obsidian SecretStorage IDs", () => {
 		expect(toSecretId("accessToken")).toBe("magic-calendar-google-access-token");
-		expect(toSecretId("magicCalendarSyncUsername")).toBe("magic-calendar-icloud-username");
+		expect(toSecretId("caldavUsername")).toBe("magic-calendar-caldav-username");
 		expect(toSecretId("Custom Key!")).toBe("magic-calendar-custom-key");
 	});
 
@@ -39,6 +39,7 @@ describe("SafeController", () => {
 			["clientId", "cid-789"],
 			["clientSecret", "csec-000"],
 			["tokenType", "authorized_user"],
+			["expiresAt", "1900000000000"],
 		]);
 		safe.storeCredentials(creds);
 
@@ -46,25 +47,30 @@ describe("SafeController", () => {
 		const loaded = safe.getCredentials();
 		expect(loaded.get("refreshToken")).toBe("ref-456");
 		expect(loaded.get("clientId")).toBe("cid-789");
+		expect(loaded.get("expiresAt")).toBe("1900000000000");
 
 		safe.clearAllCredentials();
 		expect(safe.checkSafe()).toBe(false);
 		expect(safe.getSecret("refreshToken")).toBeNull();
 	});
 
-	it("validates Apple credentials separately from Google credentials", () => {
+	it("validates Apple iCloud and generic CalDAV credentials", () => {
 		const backend = createMemorySecretBackend();
 		const safe = new SafeController();
 		safe.injectSecretStorage(backend);
 		safe.injectCalendarProvider(CalendarProvider.APPLE);
 
 		safe.storeCredentials(new Map([
-			["magicCalendarSyncUsername", "alice@icloud.com"],
-			["magicCalendarSyncPassword", "app-specific-pw"],
+			["caldavServerUrl", "https://caldav.icloud.com"],
+			["caldavUsername", "alice@icloud.com"],
+			["caldavPassword", "abcd-efgh-ijkl-mnop"],
 		]));
 
 		expect(safe.checkSafe()).toBe(true);
-		expect(safe.getCredentials().get("magicCalendarSyncUsername")).toBe("alice@icloud.com");
+		expect(safe.getCredentials().get("caldavUsername")).toBe("alice@icloud.com");
+
+		safe.injectCalendarProvider(CalendarProvider.CALDAV);
+		expect(safe.checkSafe()).toBe(true);
 
 		safe.injectCalendarProvider(CalendarProvider.NOT_SELECTED);
 		expect(safe.checkSafe()).toBe(false);
