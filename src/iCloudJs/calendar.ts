@@ -1,14 +1,30 @@
 import iCloudService from "./index";
 import iCloudMisc from "./iCloudMisc";
 import {Notice} from "obsidian";
-import moment from "moment-timezone";
-import dayjs from "dayjs";
 import {
 	iCloudCalendarEvent,
 	iCloudCalendarEventDetailResponse,
 	iCloudCalendarEventsResponse,
 	iCloudCalendarStartupResponse
 } from "../model/events/iCloudCalendarEvent";
+
+function formatDateYYYYMMDD(date: Date): string {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, "0");
+	const day = String(date.getDate()).padStart(2, "0");
+	return `${year}-${month}-${day}`;
+}
+
+function getCurrentMonthBounds(): {start: Date; end: Date} {
+	const now = new Date();
+	const start = new Date(now.getFullYear(), now.getMonth(), 1);
+	const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+	return {start, end};
+}
+
+function getLocalTimeZone(): string {
+	return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
 
 export class iCloudCalendarService {
     service: iCloudService;
@@ -50,7 +66,7 @@ export class iCloudCalendarService {
     async eventDetails(calendarGuid: string, eventGuid: string) {
         const response = await this.executeRequest<iCloudCalendarEventDetailResponse>(`/eventdetail/${calendarGuid}/${eventGuid}`, {
             lang: "en-us",
-            usertz: moment.tz.guess(),
+            usertz: getLocalTimeZone(),
             dsid: this.dsid
         });
 
@@ -59,12 +75,13 @@ export class iCloudCalendarService {
 
 
 	async getRangeData(){
+		const {start, end} = getCurrentMonthBounds();
 		const response = await this.executeRequest<iCloudCalendarStartupResponse>("/startup", {
-			startDate: dayjs(dayjs().startOf("month")).format(this.dateFormat),
-			endDate: dayjs(dayjs().endOf("month")).format(this.dateFormat),
+			startDate: formatDateYYYYMMDD(start),
+			endDate: formatDateYYYYMMDD(end),
 			dsid: this.dsid,
 			lang: "en-us",
-			usertz: moment.tz.guess(),
+			usertz: getLocalTimeZone(),
 		});
 
 		return {
@@ -74,23 +91,25 @@ export class iCloudCalendarService {
 	}
 
     async events(from?: Date, to?: Date) {
+        const {start, end} = getCurrentMonthBounds();
         const response = await this.executeRequest<iCloudCalendarEventsResponse>("/events", {
-            startDate: dayjs(from ?? dayjs().startOf("month")).format(this.dateFormat),
-            endDate: dayjs(to ?? dayjs().endOf("month")).format(this.dateFormat),
+            startDate: formatDateYYYYMMDD(from ?? start),
+            endDate: formatDateYYYYMMDD(to ?? end),
             dsid: this.dsid,
             lang: "en-us",
-            usertz: moment.tz.guess(),
+            usertz: getLocalTimeZone(),
         });
         return response.Event || [];
     }
 
     async calendars() {
+        const {start, end} = getCurrentMonthBounds();
         const response = await this.executeRequest<iCloudCalendarStartupResponse>("/startup", {
-            startDate: dayjs(dayjs().startOf("month")).format(this.dateFormat),
-            endDate: dayjs(dayjs().endOf("month")).format(this.dateFormat),
+            startDate: formatDateYYYYMMDD(start),
+            endDate: formatDateYYYYMMDD(end),
             dsid: this.dsid,
             lang: "en-us",
-            usertz: moment.tz.guess(),
+            usertz: getLocalTimeZone(),
         });
 
         return response.Collection || [];

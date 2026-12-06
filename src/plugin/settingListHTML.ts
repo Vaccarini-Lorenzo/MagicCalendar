@@ -1,6 +1,4 @@
-import {Setting} from "obsidian";
-import {Misc} from "../misc/misc";
-import {Media} from "../misc/media";
+import {setIcon, Setting} from "obsidian";
 
 export class settingListHTML extends Setting {
 	containerEl: HTMLElement;
@@ -30,10 +28,10 @@ export class settingListHTML extends Setting {
 		const listItem = this.listContainer.createEl("div", { cls: "magicCalendarSettingListItem" });
 		const itemText = listItem.createEl("span", { cls: "magicCalendarSettingListText" });
 		itemText.setText(element);
-		const trashIcon = listItem.createEl("img", { cls: "magicCalendarSettingListDeleteIcon" });
-		trashIcon.setAttribute("src", Media.getBase64DeleteIcon());
-		trashIcon.onClickEvent(click => {
-						this.elements.remove(element);
+		const trashIcon = listItem.createEl("span", { cls: "magicCalendarSettingListDeleteIcon" });
+		setIcon(trashIcon, "trash-2");
+		trashIcon.onClickEvent(() => {
+			this.elements.remove(element);
 			this.build();
 			this.deleteCallback(element);
 		})

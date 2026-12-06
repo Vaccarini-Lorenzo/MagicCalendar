@@ -1,6 +1,5 @@
 import wink, {CustomEntities, Detail, PartOfSpeech, Tokens} from "wink-nlp";
 import model from "wink-eng-lite-web-model";
-import {readFileSync} from "fs";
 import {ParsedResult} from "chrono-node";
 import eventController from "./eventController";
 import smartDateParser from "./smartDateParser";
@@ -61,7 +60,7 @@ class NlpController {
 		this._customPatterns.push({name: "purpose", patterns: ["[about|regarding|concerning|for] [|DET] [|PRON] [|ADJ] [NOUN] [|NOUN|ADJ|CCONJ] [|NOUN|CCONJ|PRON] [|NOUN|ADJ]",
 				"to VERB [|PRON|DET] [|ADJ] NOUN [|NOUN|ADJ|CCONJ] [|NOUN|CCONJ|PRON] [|NOUN|ADJ]"]});
 		// The secondaryCustomPatterns exist to manage possible overlap between entities
-		this._secondaryCustomPatterns.push({name: "eventNoun", patterns: Media.nounPatters});
+		this._secondaryCustomPatterns.push({name: "eventNoun", patterns: Media.nounPatterns});
 		this._secondaryCustomPatterns.push({name: "properName", patterns: Media.properNamePatterns});
 	}
 
@@ -489,7 +488,6 @@ class NlpController {
 	}
 
 	private getCustomEvent(sentence: Sentence) {
-		const chars = sentence.value.split("");
 		let startIndex;
 		let endIndex;
 		for (let i=0; i<sentence.value.length - this._setting.customSymbol.length; i++){

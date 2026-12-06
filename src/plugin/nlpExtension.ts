@@ -41,7 +41,7 @@ class NLPPlugin implements PluginValue {
 						matchMetadata.endsTo,
 						decoration
 					);
-				} catch (e){
+				} catch {
 					// Nothing to see here
 				}
 			});

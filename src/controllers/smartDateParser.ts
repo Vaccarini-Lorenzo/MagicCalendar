@@ -1,7 +1,5 @@
-import {casual, Chrono, Component, ParsedResult} from "chrono-node";
-import {ParsedComponents} from "chrono-node/dist/cjs/types";
+import {casual, Chrono, Component, ParsedComponents, ParsedResult} from "chrono-node";
 import {DateRange} from "../model/dateRange";
-import {IndexedAccessType} from "typedoc";
 
 class SmartDateParser {
 	private _chrono: Chrono;

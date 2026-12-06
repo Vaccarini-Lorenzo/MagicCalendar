@@ -258,15 +258,13 @@ export default class iCloudService extends EventEmitter {
 		const apnsToken = this.authStore.pushToken;
 		const body = {apnsEnvironment, apnsToken, clientID};
 		const ASNRegisterTokenResponse = await iCloudMisc.wrapRequest(APNS_TOKEN_REGISTRATION_ENDPOINT, {headers: this.authStore.getHeaders(), method: "POST", body: JSON.stringify(body)});
-		
-		const responseBody = await ASNRegisterTokenResponse.json();
-		
+		await ASNRegisterTokenResponse.json();
 	}
 
 	startAPNS(APNSNotificationCallback: () => void) {
 		iCloudMisc.wrapRequest(`${APNS_ENDPOINT}?tok=${this.authStore.pushToken}&ttl=${this.authStore.pushTokenTTL}&clientId=${this.authStore.APSNClientID}`, {}).then(updateResponse => {
 			APNSNotificationCallback();
-			updateResponse.json().then(json => this.startAPNS(APNSNotificationCallback));
+			updateResponse.json().then(() => this.startAPNS(APNSNotificationCallback));
 		})
 	}
 

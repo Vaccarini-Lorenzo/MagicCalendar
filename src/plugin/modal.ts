@@ -1,5 +1,4 @@
 import {App, Modal, Setting} from "obsidian";
-import {Misc} from "src/misc/misc";
 import {CloudStatus} from "../model/cloudCalendar/cloudStatus";
 import {CalendarProvider} from "../model/cloudCalendar/calendarProvider";
 import {Media} from "../misc/media";
@@ -61,12 +60,12 @@ export class StatusModal extends Modal {
 		appleButton.addClass("magicCalendarServiceProviderButton");
 		const appleIcon = appleButton.createEl("img");
 		appleIcon.addClass("magicCalendarServiceIcon");
-		appleIcon.setAttribute("src", Media.getBase64AppleIcon());
+		appleIcon.setAttribute("src", Media.getAppleIconUri());
 		const googleButton = serviceProviderRow.createEl("div");
 		googleButton.addClass("magicCalendarServiceProviderButton");
 		const googleIcon = googleButton.createEl("img");
 		googleIcon.addClass("magicCalendarServiceIcon");
-		googleIcon.setAttribute("src", Media.getBase64GoogleIcon());
+		googleIcon.setAttribute("src", Media.getGoogleIconUri());
 
 		appleButton.onClickEvent(() => {
 			this.selectedProvider = CalendarProvider.APPLE;

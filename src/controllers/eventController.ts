@@ -136,7 +136,7 @@ class EventController{
 			appendFileSync(pathEventMapFilePath, pathEventMapData);
 			const uuidEventMapData = `{"${event.value.cloudEventUUID}":${JSON.stringify(event)}}\n`;
 			appendFileSync(uuidEventMapFilePath, uuidEventMapData);
-		} catch (e) {
+		} catch {
 			console.error("Error syncing local event log");
 		}
 	}

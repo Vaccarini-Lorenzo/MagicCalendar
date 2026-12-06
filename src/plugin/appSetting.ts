@@ -1,6 +1,5 @@
-import {App, PluginSettingTab, Setting, TextAreaComponent, TextComponent} from "obsidian";
+import {App, PluginSettingTab, Setting, TextComponent} from "obsidian";
 import MagicCalendar from "./main";
-import moment, {tz} from "moment-timezone";
 import {CalendarProvider} from "../model/cloudCalendar/calendarProvider";
 import {settingListHTML} from "./settingListHTML";
 
@@ -15,7 +14,7 @@ export interface SettingInterface {
 }
 
 export const DEFAULT_SETTINGS: Partial<SettingInterface> = {
-	tz: moment.tz.guess(),
+	tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
 	calendar: "none",
 	key: "none",
 	iv: "none",
@@ -121,7 +120,7 @@ export class AppSetting extends PluginSettingTab {
 			})
 			.addButton(button => {
 				button.setIcon("plus");
-				button.onClick(click => {
+				button.onClick(() => {
 					const bannedPattern = this.bannedPatternText.getValue();
 					this.bannedListHTML.append(bannedPattern);
 					this.bannedPatternText.setValue("");

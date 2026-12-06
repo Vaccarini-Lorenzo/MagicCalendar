@@ -51,7 +51,7 @@ class CalendarViewController {
 	}
 
 	async postProcessorUpdate() {
-		const markdownLeaves = app.workspace.getLeavesOfType("markdown")
+		const markdownLeaves = Misc.app.workspace.getLeavesOfType("markdown")
 			.filter(leaf => (leaf.view as MarkdownView).previewMode.renderer.sections
 				.filter(s => s.el.querySelector('table.magicCalendarTable')));
 		if (markdownLeaves.length == 0) return;

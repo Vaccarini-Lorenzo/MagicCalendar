@@ -1,10 +1,7 @@
 import {App, requestUrl} from "obsidian";
 import {CloudEvent} from "../model/events/cloudEvent";
 import iCloudMisc from "../iCloudJs/iCloudMisc";
-import {readFileSync} from "fs";
 import * as net from "net";
-import http from "http";
-import {Media} from "./media";
 
 export class Misc {
 	static app: App;
@@ -97,7 +94,7 @@ export class Misc {
 			const srv = net.createServer();
 			srv.listen(0, () => {
 				const port = (srv.address() as net.AddressInfo).port
-				srv.close((err) => res(port))
+				srv.close(() => res(port))
 			});
 		})
 	}
