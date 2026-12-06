@@ -144,10 +144,10 @@ class EventController {
 		}
 		const cacheCheck = cacheController.checkCache(dateRange);
 		if (cacheCheck.missedDateRanges.length == 0) return cacheCheck.cachedCloudEvents;
-		const cloudEvents = cacheCheck.cachedCloudEvents;
-		for (let i = 0; i < cacheCheck.missedDateRanges.length; i++) {
-			const missedDateRange = cacheCheck.missedDateRanges[i];
+		const cloudEvents = [...cacheCheck.cachedCloudEvents];
+		for (const missedDateRange of cacheCheck.missedDateRanges) {
 			const fetchedCloudEvents = await this._cloudController.getEvents(missedDateRange);
+			cacheController.storeRange(missedDateRange, fetchedCloudEvents);
 			fetchedCloudEvents.forEach(cloudEvent => cloudEvents.push(cloudEvent));
 		}
 		return cloudEvents;

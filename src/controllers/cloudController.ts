@@ -3,22 +3,34 @@ import {CloudEvent} from "../model/events/cloudEvent";
 import {SettingInterface} from "../plugin/appSetting";
 import {CloudStatus} from "../model/cloudCalendar/cloudStatus";
 
+export interface CalendarInfo {
+	id: string;
+	name: string;
+	primary?: boolean;
+}
+
 export interface CloudController {
 	pushEvent(cloudEvent: CloudEvent): Promise<boolean>;
 
 	updateEvent(cloudEvent: CloudEvent): Promise<boolean>;
 
-	getEvents(missedDateRange: DateRange): Promise<CloudEvent[]>;
+	deleteEvent?(cloudEvent: CloudEvent): Promise<boolean>;
 
-	injectSettings?(settings: SettingInterface);
+	getEvents(dateRange: DateRange): Promise<CloudEvent[]>;
 
-	tryAuthentication(auth: Map<string,string>): Promise<CloudStatus>;
+	injectSettings?(settings: SettingInterface): void;
 
-	MFACallback?(code: string): Promise<CloudStatus>;
+	tryAuthentication(auth: Map<string, string> | null): Promise<CloudStatus>;
 
-	preloadData();
+	preloadData(): Promise<void>;
 
-	getCalendarNames();
+	getCalendars(): CalendarInfo[];
 
-	managePushNotifications(): void;
+	getCalendarNames(): string[];
+
+	getLastError(): string | null;
+
+	startPolling?(onUpdate: () => void, intervalMs: number): void;
+
+	stopPolling?(): void;
 }

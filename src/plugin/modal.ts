@@ -1,248 +1,292 @@
 import {App, Modal, Setting} from "obsidian";
 import {CloudStatus} from "../model/cloudCalendar/cloudStatus";
-import {CalendarProvider} from "../model/cloudCalendar/calendarProvider";
+import {CalendarProvider, getProviderLabel} from "../model/cloudCalendar/calendarProvider";
 import {Media} from "../misc/media";
+import {ICLOUD_CALDAV_URL} from "../caldav/calDavClient";
+import safeController from "../controllers/safeController";
+
+export interface AuthAttemptResult {
+	ok: boolean;
+	error?: string;
+}
 
 export class StatusModal extends Modal {
 	private readonly selectProviderCallback: (calendarProvider: CalendarProvider) => Promise<void>;
-	private readonly submitCredentialsCallback: (submitObject: Map<string, string> | null) => Promise<boolean>;
-	private readonly submitMfaCallback: (code: string) => Promise<boolean>;
+	private readonly submitCredentialsCallback: (
+		submitObject: Map<string, string> | null
+	) => Promise<AuthAttemptResult>;
 	cloudStatus: CloudStatus;
 	selectedProvider: CalendarProvider;
-	private processing: boolean;
+	private lastError: string | null = null;
+	private modalOpen = false;
 
 	constructor(
 		app: App,
 		selectProviderCallback: (calendarProvider: CalendarProvider) => Promise<void>,
-		submitCredentialsCallback: (submitObject: Map<string, string> | null) => Promise<boolean>,
-		submitMfaCallback: (code: string) => Promise<boolean>
+		submitCredentialsCallback: (submitObject: Map<string, string> | null) => Promise<AuthAttemptResult>
 	) {
 		super(app);
 		this.selectProviderCallback = selectProviderCallback;
 		this.submitCredentialsCallback = submitCredentialsCallback;
-		this.submitMfaCallback = submitMfaCallback;
 		this.cloudStatus = CloudStatus.NOT_STARTED;
 		this.selectedProvider = CalendarProvider.NOT_SELECTED;
-		this.processing = false;
 	}
 
 	onOpen() {
-		if (this.cloudStatus == CloudStatus.NOT_STARTED) {
+		this.modalOpen = true;
+		this.render();
+	}
+
+	onClose() {
+		this.modalOpen = false;
+		this.contentEl.empty();
+	}
+
+	updateModal(cloudStatus: CloudStatus, errorMessage?: string | null) {
+		this.cloudStatus = cloudStatus;
+		this.lastError = errorMessage ?? null;
+		if (this.modalOpen) {
+			this.render();
+		}
+	}
+
+	private render() {
+		if (this.cloudStatus === CloudStatus.NOT_STARTED) {
 			this.loadServiceProviderSelection();
-		} else if (this.cloudStatus == CloudStatus.PROVIDER_SELECTED && this.selectedProvider == CalendarProvider.APPLE) {
-			this.loadAppleLogin();
-		} else if (this.cloudStatus == CloudStatus.PROVIDER_SELECTED && this.selectedProvider == CalendarProvider.GOOGLE) {
-			this.loadGoogleTemporaryScreen();
-		} else if (this.cloudStatus == CloudStatus.MFA_REQ) {
-			this.loadMFA();
-		} else if (this.cloudStatus == CloudStatus.WAITING) {
+		} else if (
+			this.cloudStatus === CloudStatus.PROVIDER_SELECTED &&
+			(this.selectedProvider === CalendarProvider.APPLE || this.selectedProvider === CalendarProvider.CALDAV)
+		) {
+			this.loadCalDavLogin(this.selectedProvider === CalendarProvider.APPLE);
+		} else if (
+			this.cloudStatus === CloudStatus.PROVIDER_SELECTED &&
+			this.selectedProvider === CalendarProvider.GOOGLE
+		) {
+			this.loadGoogleLoginScreen();
+		} else if (this.cloudStatus === CloudStatus.WAITING) {
 			this.loadLoggingIn();
-		} else if (this.cloudStatus == CloudStatus.LOGGED) {
+		} else if (this.cloudStatus === CloudStatus.LOGGED) {
 			this.loadLoggedIn();
+		} else if (this.cloudStatus === CloudStatus.ERROR) {
+			this.loadError(this.lastError ?? "Authentication failed.");
 		} else {
 			this.loadServiceProviderSelection();
 		}
 	}
 
-	loadServiceProviderSelection() {
+	private createHeader(titleText: string, showBackButton: boolean): void {
 		const {contentEl} = this;
 		contentEl.empty();
 		contentEl.addClass("magicCalendarModalSize");
-		contentEl.createEl("h1", {text: "Select your service provider"}).addClass("magicCalendarSettingTitle");
-		const serviceProviderRow = contentEl.createEl("div");
-		serviceProviderRow.addClass("magicCalendarServiceProviderRow");
 
-		const appleButton = serviceProviderRow.createEl("div");
-		appleButton.addClass("magicCalendarServiceProviderButton");
-		const appleIcon = appleButton.createEl("img");
-		appleIcon.addClass("magicCalendarServiceIcon");
-		appleIcon.setAttribute("src", Media.getAppleIconUri());
+		if (!showBackButton) {
+			contentEl.createEl("h1", {text: titleText}).addClass("magicCalendarSettingTitle");
+			return;
+		}
 
-		const googleButton = serviceProviderRow.createEl("div");
-		googleButton.addClass("magicCalendarServiceProviderButton");
-		const googleIcon = googleButton.createEl("img");
-		googleIcon.addClass("magicCalendarServiceIcon");
-		googleIcon.setAttribute("src", Media.getGoogleIconUri());
-
-		appleButton.onClickEvent(() => {
-			this.selectedProvider = CalendarProvider.APPLE;
-			void this.selectProviderCallback(this.selectedProvider);
-		});
-
-		googleButton.onClickEvent(() => {
-			this.selectedProvider = CalendarProvider.GOOGLE;
-			void this.selectProviderCallback(this.selectedProvider);
-		});
-	}
-
-	loadAppleLogin() {
-		let username = "";
-		let pw = "";
-		const {contentEl} = this;
-		contentEl.empty();
-		const flexBox = contentEl.createEl("div");
-		flexBox.addClass("magicCalendarTitleFlexBox");
+		const flexBox = contentEl.createEl("div", {cls: "magicCalendarTitleFlexBox"});
 		const goBackButton = new Setting(flexBox).addButton(btn =>
 			btn
 				.setIcon("arrow-big-left")
+				.setTooltip("Back")
 				.setCta()
 				.onClick(() => {
 					this.selectedProvider = CalendarProvider.NOT_SELECTED;
-					void this.selectProviderCallback(this.selectedProvider);
-					this.loadServiceProviderSelection();
+					void this.selectProviderCallback(CalendarProvider.NOT_SELECTED);
 				})
 		);
 		goBackButton.settingEl.addClass("magicCalendarGoBackButton");
-		const title = flexBox.createEl("h1", {text: "Insert your iCloud credentials"});
-		title.addClass("magicCalendarSettingTitle");
+		flexBox.createEl("h1", {text: titleText}).addClass("magicCalendarSettingTitle");
 		flexBox.createEl("div");
+	}
 
-		const usernameSetting = new Setting(contentEl)
-			.setName("iCloud username")
-			.addText(text => text.onChange(newText => (username = newText)));
-		usernameSetting.settingEl.addClass("magicCalendarSetting");
-		const passwordSetting = new Setting(contentEl)
-			.setName("iCloud password")
+	private loadServiceProviderSelection() {
+		this.createHeader("Select your calendar provider", false);
+		const row = this.contentEl.createEl("div", {cls: "magicCalendarServiceProviderRow"});
+
+		const providers: Array<{provider: CalendarProvider; icon: string; label: string}> = [
+			{provider: CalendarProvider.APPLE, icon: Media.getAppleIconUri(), label: "iCloud"},
+			{provider: CalendarProvider.GOOGLE, icon: Media.getGoogleIconUri(), label: "Google"},
+			{provider: CalendarProvider.CALDAV, icon: Media.getCalDavIconUri(), label: "CalDAV"},
+		];
+
+		for (const item of providers) {
+			const button = row.createEl("div", {cls: "magicCalendarServiceProviderButton"});
+			button.setAttribute("title", item.label);
+			const icon = button.createEl("img", {cls: "magicCalendarServiceIcon"});
+			icon.setAttribute("src", item.icon);
+			icon.setAttribute("alt", item.label);
+			button.createEl("span", {text: item.label, cls: "magicCalendarServiceProviderLabel"});
+
+			button.onClickEvent(() => {
+				this.selectedProvider = item.provider;
+				void this.selectProviderCallback(item.provider);
+			});
+		}
+	}
+
+	private loadCalDavLogin(isICloud: boolean) {
+		this.createHeader(isICloud ? "Connect Apple iCloud Calendar" : "Connect CalDAV Calendar", true);
+		const {contentEl} = this;
+
+		let serverUrl = isICloud ? ICLOUD_CALDAV_URL : (safeController.getSecret("caldavServerUrl") ?? "");
+		let username = safeController.getSecret("caldavUsername") ?? "";
+		let password = "";
+
+		if (isICloud) {
+			const note = contentEl.createEl("p", {cls: "magicCalendarSetting"});
+			note.setText(
+				"Uses iCloud CalDAV. Generate an App-Specific Password at appleid.apple.com → Sign-In and Security → App-Specific Passwords."
+			);
+		} else {
+			new Setting(contentEl)
+				.setName("CalDAV server URL")
+				.setDesc("e.g. https://cloud.example.com/remote.php/dav or https://caldav.fastmail.com")
+				.addText(text => {
+					text.setPlaceholder("https://...");
+					text.setValue(serverUrl);
+					text.onChange(val => (serverUrl = val));
+				})
+				.settingEl.addClass("magicCalendarSetting");
+		}
+
+		new Setting(contentEl)
+			.setName(isICloud ? "Apple ID email" : "Username")
+			.addText(text => {
+				text.setValue(username);
+				text.onChange(val => (username = val));
+			})
+			.settingEl.addClass("magicCalendarSetting");
+
+		new Setting(contentEl)
+			.setName(isICloud ? "App-specific password" : "Password")
 			.addText(text => {
 				text.inputEl.type = "password";
-				text.onChange(newText => (pw = newText));
-			});
-		passwordSetting.settingEl.addClass("magicCalendarSetting");
-		const submitButton = new Setting(contentEl).addButton(btn =>
-			btn
-				.setButtonText("Submit")
-				.setCta()
-				.onClick(() => {
-					const auth = new Map<string, string>();
-					auth.set("magicCalendarSyncUsername", username);
-					auth.set("magicCalendarSyncPassword", pw);
-					void this.submitCredentialsCallback(auth).then(success => {
-						if (!success) this.error();
-					});
-					this.loading();
-				})
-		);
-		submitButton.settingEl.addClass("magicCalendarSetting");
+				text.setPlaceholder(isICloud ? "xxxx-xxxx-xxxx-xxxx" : "");
+				text.onChange(val => (password = val));
+			})
+			.settingEl.addClass("magicCalendarSetting");
+
+		new Setting(contentEl)
+			.addButton(btn =>
+				btn
+					.setButtonText("Connect")
+					.setCta()
+					.onClick(() => {
+						const auth = new Map<string, string>([
+							["caldavServerUrl", serverUrl.trim()],
+							["caldavUsername", username.trim()],
+							["caldavPassword", password],
+						]);
+						this.loadLoggingIn();
+						void this.submitCredentialsCallback(auth).then(result => {
+							if (!result.ok) {
+								this.loadError(result.error ?? "CalDAV login failed.");
+							}
+						});
+					})
+			)
+			.settingEl.addClass("magicCalendarSetting");
 	}
 
-	loadGoogleTemporaryScreen() {
+	private loadGoogleLoginScreen() {
+		this.createHeader("Connect Google Calendar", true);
 		const {contentEl} = this;
-		contentEl.empty();
-		const flexBox = contentEl.createEl("div");
-		flexBox.addClass("magicCalendarTitleFlexBox");
-		const goBackButton = new Setting(flexBox).addButton(btn =>
-			btn
-				.setIcon("arrow-big-left")
-				.setCta()
-				.onClick(() => {
-					this.selectedProvider = CalendarProvider.NOT_SELECTED;
-					void this.selectProviderCallback(this.selectedProvider);
-					this.loadServiceProviderSelection();
-				})
+
+		let clientId = safeController.getSecret("clientId") ?? "";
+		let clientSecret = safeController.getSecret("clientSecret") ?? "";
+
+		const help = contentEl.createEl("p", {cls: "magicCalendarSetting"});
+		help.setText(
+			"Provide your own Google Cloud OAuth 2.0 Desktop App credentials (Google Cloud Console → APIs & Services → Credentials → OAuth client ID → Desktop app). Credentials are stored locally in Obsidian SecretStorage."
 		);
-		goBackButton.settingEl.addClass("magicCalendarGoBackButton");
-		contentEl.createEl("h1", {text: "This is still a beta!"}).addClass("magicCalendarSettingTitle");
-		contentEl.createEl("b", {text: "At the moment this is still a beta!"}).addClass("magicCalendarSetting");
-		contentEl.createEl("b", {text: "The developer is waiting for Google Trust & Safety team's review."}).addClass("magicCalendarSetting");
-		contentEl.createEl("b", {text: "If you want you can still continue"}).addClass("magicCalendarSetting");
-		new Setting(contentEl).addButton(btn =>
-			btn
-				.setButtonText("Continue")
-				.setCta()
-				.onClick(() => {
-					this.loadGoogleLogin();
-				})
-		);
+
+		new Setting(contentEl)
+			.setName("OAuth Client ID")
+			.addText(text => {
+				text.setPlaceholder("123456789-xxxx.apps.googleusercontent.com");
+				text.setValue(clientId);
+				text.onChange(val => (clientId = val));
+			})
+			.settingEl.addClass("magicCalendarSetting");
+
+		new Setting(contentEl)
+			.setName("OAuth Client Secret")
+			.addText(text => {
+				text.inputEl.type = "password";
+				text.setPlaceholder("GOCSPX-...");
+				text.setValue(clientSecret);
+				text.onChange(val => (clientSecret = val));
+			})
+			.settingEl.addClass("magicCalendarSetting");
+
+		new Setting(contentEl)
+			.addButton(btn =>
+				btn
+					.setButtonText("Sign in with Google")
+					.setCta()
+					.onClick(() => {
+						const auth = new Map<string, string>([
+							["clientId", clientId.trim()],
+							["clientSecret", clientSecret.trim()],
+						]);
+						this.loadLoggingIn();
+						void this.submitCredentialsCallback(auth).then(result => {
+							if (!result.ok) {
+								this.loadError(result.error ?? "Google login failed.");
+							}
+						});
+					})
+			)
+			.settingEl.addClass("magicCalendarSetting");
 	}
 
-	loadGoogleLogin() {
-		void this.submitCredentialsCallback(null).then(success => {
-			if (!success) this.error();
+	private loadLoggingIn() {
+		this.createHeader("Connecting...", false);
+		this.contentEl.createEl("p", {
+			text: "Waiting for calendar provider authentication...",
+			cls: "magicCalendarSetting",
 		});
-		this.loading();
 	}
 
-	loading() {
-		const {contentEl} = this;
-		contentEl.empty();
-		contentEl.createEl("h1", {text: "Logging in..."}).addClass("magicCalendarSettingTitle");
-	}
-
-	error() {
-		const {contentEl} = this;
-		contentEl.empty();
-		contentEl.createEl("h1", {text: "There has been an error logging in..."}).addClass("magicCalendarSettingTitle");
-		contentEl
-			.createEl("b", {text: "Enable Debug mode in MagicCalendar settings and check the console for details."})
-			.addClass("magicCalendarSetting");
-	}
-
-	loadMFA() {
-		let mfa = "";
-		const {contentEl} = this;
-		contentEl.empty();
-		contentEl.createEl("h1", {text: "Insert the 2FA code"}).addClass("magicCalendarSettingTitle");
-		const codeSetting = new Setting(contentEl)
-			.setName("code")
-			.addText(text => text.onChange(newText => (mfa = newText)));
-		codeSetting.settingEl.addClass("magicCalendarSetting");
-		const submitButton = new Setting(contentEl).addButton(btn =>
+	private loadError(message: string) {
+		this.createHeader("Connection error", true);
+		this.contentEl.createEl("p", {text: message, cls: "magicCalendarSetting"});
+		this.contentEl.createEl("p", {
+			text: "Tip: Enable Debug mode in MagicCalendar settings for detailed logs.",
+			cls: "magicCalendarSetting",
+		});
+		new Setting(this.contentEl).addButton(btn =>
 			btn
-				.setButtonText("Submit")
+				.setButtonText("Try again")
 				.setCta()
 				.onClick(() => {
-					if (this.processing) return;
-					this.processing = true;
-					void this.submitMfaCallback(mfa).then(success => {
-						this.processing = false;
-						if (!success) this.error();
-						else this.loadLoggedIn();
-					});
+					this.cloudStatus = CloudStatus.PROVIDER_SELECTED;
+					this.render();
 				})
 		);
-		submitButton.settingEl.addClass("magicCalendarSetting");
 	}
 
-	loadLoggingIn() {
+	private loadLoggedIn() {
+		this.createHeader("Connected", false);
 		const {contentEl} = this;
-		contentEl.empty();
-		contentEl.createEl("h1", {text: "Logging in..."}).addClass("magicCalendarSettingTitle");
-	}
 
-	loadLoggedIn() {
-		const {contentEl} = this;
-		contentEl.empty();
-		contentEl.createEl("h1", {text: "All set!"}).addClass("magicCalendarSettingTitle");
-		const loginStatusRow = contentEl.createEl("div");
-		loginStatusRow.addClass("magicCalendarLoggedInSummaryRow");
-		loginStatusRow.createEl("h5", {text: "Status: "});
-		loginStatusRow.createEl("h5", {text: " Logged in"});
-		const calendarProviderRow = contentEl.createEl("div");
-		calendarProviderRow.addClass("magicCalendarLoggedInSummaryRow");
-		calendarProviderRow.createEl("h5", {text: "Calendar provider:"});
-		if (this.selectedProvider == undefined) return;
-		let calendarProviderString = CalendarProvider[this.selectedProvider].toLowerCase();
-		calendarProviderString = calendarProviderString.charAt(0).toUpperCase() + calendarProviderString.substring(1);
-		calendarProviderRow.createEl("h5", {text: calendarProviderString});
+		const loginStatusRow = contentEl.createEl("div", {cls: "magicCalendarLoggedInSummaryRow"});
+		loginStatusRow.createEl("h5", {text: "Status:"});
+		loginStatusRow.createEl("h5", {text: "Connected"});
+
+		const providerRow = contentEl.createEl("div", {cls: "magicCalendarLoggedInSummaryRow"});
+		providerRow.createEl("h5", {text: "Provider:"});
+		providerRow.createEl("h5", {text: getProviderLabel(this.selectedProvider)});
+
 		new Setting(contentEl).addButton(btn =>
 			btn
-				.setButtonText("Change calendar")
+				.setButtonText("Disconnect / Change provider")
 				.setCta()
 				.onClick(() => {
 					this.selectedProvider = CalendarProvider.NOT_SELECTED;
-					void this.selectProviderCallback(this.selectedProvider);
-					this.loadServiceProviderSelection();
+					void this.selectProviderCallback(CalendarProvider.NOT_SELECTED);
 				})
 		);
-	}
-
-	updateModal(cloudStatus: CloudStatus) {
-		this.cloudStatus = cloudStatus;
-		this.onOpen();
-	}
-
-	onClose() {
-		const {contentEl} = this;
-		contentEl.empty();
 	}
 }
