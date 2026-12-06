@@ -27,3 +27,5 @@ data.json
 magic-calendar/*
 
 .googleOAuthCredentials.json
+
+**/.agents/**

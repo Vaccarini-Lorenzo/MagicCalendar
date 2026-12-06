@@ -181,7 +181,6 @@ export class CalendarViewHTML {
 	drop(event) {
 		event.preventDefault();
 		if (event.target.tagName !== "TD" || Misc.dragEvent.target === event.target) return;
-		//if (event.target.parentNode.id != Misc.dragEvent.target.parentNode.id) this.manageChangeRow(event);
 		const cloudEventUUID = Misc.dragEvent.target.attributes.getNamedItem("cloudeventuuid").value;
 		const dragColSpan = Misc.dragEvent.target.attributes.getNamedItem("colspan").value;
 		if (!cloudEventUUID) return;
@@ -192,119 +191,5 @@ export class CalendarViewHTML {
 		updateMap.set("cloudEventStartDate", updatedStartDate.toISOString());
 		updateMap.set("cloudEventEndDate", updatedEndDate.toISOString());
 		this.dropCallback(cloudEventUUID, updateMap);
-		//this.swapCells(event);
 	}
-
-	/*
-
-	private manageChangeRow(event){
-		// Event moved from a row to another
-		const dragColSpan = Number(Misc.dragEvent.target.attributes.getNamedItem("colspan").value);
-		const dropColSpan = Number(event.target.attributes.getNamedItem("colspan").value);
-		const dragRow = Misc.dragEvent.target.parentNode;
-		const dropRow = event.target.parentNode;
-		if (!dropRow) return;
-		const dragNextCellIndex = Misc.cellIndexFromID(Misc.dragEvent.target.id);
-		const dropNextCellIndex = Misc.cellIndexFromID(event.target.id);
-
-		const requireNewCellsRow = dragColSpan < dropColSpan ? dropRow : dragRow;
-		const requireCellRemovalRow = dragColSpan < dropColSpan ? dragRow : dropRow;
-		const minColSpan = dragColSpan < dropColSpan ? dragColSpan : dropColSpan;
-		const minSpanNextCellIndex = dragColSpan < dropColSpan ? dragNextCellIndex : dropNextCellIndex;
-		const maxSpanNextCellIndex = dragColSpan < dropColSpan ? dropNextCellIndex : dragNextCellIndex;
-
-		let refCell = dragColSpan < dropColSpan ? event.target : Misc.dragEvent.target;
-
-		const colSpanDiff = Math.abs(dragColSpan - dropColSpan);
-		let notExistingCells = 0;
-		for (let i=minSpanNextCellIndex; i<minSpanNextCellIndex + colSpanDiff; i++) {
-			const removedCell = requireCellRemovalRow.querySelector(`[id='${Misc.generateCellID(requireCellRemovalRow.id, i)}']`);
-			if (removedCell) {
-				removedCell.remove();
-			} else {
-				notExistingCells++;
-			}
-		}
-		for (let i=minSpanNextCellIndex + colSpanDiff; i<minSpanNextCellIndex + colSpanDiff + notExistingCells; i++) {
-			const removedCell = requireCellRemovalRow.querySelector(`[id='${Misc.generateCellID(requireCellRemovalRow.id, i)}']`);
-			if (removedCell) {
-				removedCell.remove();
-			}
-		}
-
-
-		for (let i=maxSpanNextCellIndex; i<maxSpanNextCellIndex + colSpanDiff; i++){
-			const newCell = this.createEmptyCell(requireNewCellsRow, i);
-			requireNewCellsRow.insertAfter(newCell, refCell);
-			refCell = newCell;
-		}
-	}
-
-	private swapCells(event) {
-		this.swapInnerHTML(event);
-		this.swapClasses(event);
-		this.swapAttributes(event);
-	}
-
-	private swapInnerHTML(event) {
-		const draggedInnerHTML = event.dataTransfer.getData("text/plain");
-		Misc.dragEvent.target.innerHTML = event.target.innerHTML;
-		event.target.innerHTML = draggedInnerHTML;
-	}
-
-	private swapClasses(event) {
-		const draggedClassList = JSON.parse(event.dataTransfer.getData("classList"));
-		// Empty dragged cell class list
-		Misc.dragEvent.target.classList = [];
-
-		// Fill dragged cell class list with dropped cell classes
-		for (const droppedClassName of event.target.classList) {
-			Misc.dragEvent.target.classList.add(droppedClassName);
-		}
-
-		// Empty drop cell classList
-		event.target.classList = [];
-		for (const draggedClassName of draggedClassList) {
-			event.target.classList.add(draggedClassName);
-		}
-	}
-
-	private swapAttributes(event) {
-		const draggedAttributes =  Array.from(Object.entries(JSON.parse(event.dataTransfer.getData("attributes"))));
-		// Empty drag cell attributes
-		for (let i=0; i<Misc.dragEvent.target.attributes.length; i++){
-			if (Misc.dragEvent.target.attributes.item(i) == null) continue;
-			if (Misc.dragEvent.target.attributes.item(i).name == "id") continue;
-			Misc.dragEvent.target.attributes.removeNamedItem(Misc.dragEvent.target.attributes.item(i).name)
-		}
-
-		const droppedAttributes = Array.from(Object.entries(Object.assign({},
-			...Array.from(event.target.attributes, ({name, value}) => ({[name]: value}))
-		)));
-
-		// Fill drag cell attributes
-		for (const droppedAttribute of droppedAttributes){
-			if (droppedAttribute[0] == "id") continue;
-			const attr = document.createAttribute(droppedAttribute[0]);
-			attr.value = droppedAttribute[1] as string;
-			Misc.dragEvent.target.attributes.setNamedItem(attr);
-		}
-
-		// Empty drop cell attributes
-		for (let i=0; i<event.target.attributes.length; i++){
-			if (event.target.attributes.item(i) == null) continue;
-			if (event.target.attributes.item(i).name == "id") continue;
-			event.target.attributes.removeNamedItem(event.target.attributes.item(i).name)
-		}
-
-		// Fill drag cell attributes
-		for (const draggedAttribute of draggedAttributes){
-			if (draggedAttribute[0] == "id") continue;
-			const attr = document.createAttribute(draggedAttribute[0]);
-			attr.value = draggedAttribute[1] as string;
-			event.target.attributes.setNamedItem(attr);
-		}
-	}
-
-	 */
 }

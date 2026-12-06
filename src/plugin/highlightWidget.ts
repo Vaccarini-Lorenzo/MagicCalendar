@@ -14,7 +14,7 @@ export class HighlightWidget extends WidgetType {
 		this.markClass = "highlightedTextStatic";
 	}
 
-	toDOM(view: EditorView): HTMLElement {
+	toDOM(_view: EditorView): HTMLElement {
 		const magicCalendarNavUL = document.createElement("ul");
 		magicCalendarNavUL.addClass("magicCalendarNavUL");
 

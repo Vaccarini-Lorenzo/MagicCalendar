@@ -1,6 +1,46 @@
-import {OAuth2Client} from 'google-auth-library';
+import {requestUrl} from "obsidian";
 import * as http from "http";
 import {Misc} from "../misc/misc";
+
+const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+
+export interface GoogleOAuthTokens {
+	access_token: string;
+	refresh_token?: string;
+	expires_in?: number;
+	token_type?: string;
+	scope?: string;
+}
+
+export interface GoogleOAuthCredentials {
+	clientId: string;
+	clientSecret: string;
+	tokens: GoogleOAuthTokens;
+}
+
+export async function refreshGoogleAccessToken(
+	clientId: string,
+	clientSecret: string,
+	refreshToken: string
+): Promise<GoogleOAuthTokens> {
+	const body = new URLSearchParams({
+		client_id: clientId,
+		client_secret: clientSecret,
+		refresh_token: refreshToken,
+		grant_type: "refresh_token",
+	});
+
+	const response = await requestUrl({
+		url: GOOGLE_TOKEN_URL,
+		method: "POST",
+		contentType: "application/x-www-form-urlencoded",
+		body: body.toString(),
+	});
+
+	return response.json as GoogleOAuthTokens;
+}
+
 export class GoogleAuthenticator {
 	private scopes: string[];
 
@@ -8,46 +48,53 @@ export class GoogleAuthenticator {
 		this.scopes = scopes;
 	}
 
-	async authenticate(): Promise<OAuth2Client>{
-		// Consider opening a loading page
-
+	async authenticate(): Promise<GoogleOAuthCredentials> {
 		let credentials = Misc.credentials;
-		while (!credentials){
-						await Misc.sleep(200);
+		while (!credentials) {
+			await Misc.sleep(200);
 			credentials = Misc.credentials;
 		}
-		// create an oAuth client to authorize the API call
-		const client = new OAuth2Client({
-			clientId: credentials.client_id,
-			clientSecret: credentials.client_secret,
-		});
 
+		const clientId = credentials.client_id;
+		const clientSecret = credentials.client_secret;
 		const freePort = await Misc.getPortFree();
-		
+		const redirectUri = `http://localhost:${freePort}`;
+
 		return new Promise((resolve, reject) => {
 			const server = http.createServer(async (req, res) => {
 				try {
-					const url = new URL(req.url!, `http://localhost:${freePort}`);
+					const url = new URL(req.url ?? "/", redirectUri);
 					const searchParams = url.searchParams;
-					if (searchParams.has('error')) {
-						res.end('Authorization rejected.');
-						reject(new Error(searchParams.get('error')!));
+					if (searchParams.has("error")) {
+						res.end("Authorization rejected.");
+						reject(new Error(searchParams.get("error") ?? "OAuth authorization rejected"));
 						return;
 					}
-					if (!searchParams.has('code')) {
-						res.end('No authentication code provided.');
-						reject(new Error('Cannot read authentication code.'));
+					const code = searchParams.get("code");
+					if (!code) {
+						res.end("No authentication code provided.");
+						reject(new Error("Cannot read authentication code."));
 						return;
 					}
 
-					const code = searchParams.get('code');
-					const {tokens} = await client.getToken({
-						code: code!,
-						redirect_uri: `http://localhost:${freePort}`
+					const tokenBody = new URLSearchParams({
+						code,
+						client_id: clientId,
+						client_secret: clientSecret,
+						redirect_uri: redirectUri,
+						grant_type: "authorization_code",
 					});
-					client.credentials = tokens;
-					resolve(client);
-					res.end('Authentication successful! Please return to the console.');
+
+					const tokenResponse = await requestUrl({
+						url: GOOGLE_TOKEN_URL,
+						method: "POST",
+						contentType: "application/x-www-form-urlencoded",
+						body: tokenBody.toString(),
+					});
+
+					const tokens = tokenResponse.json as GoogleOAuthTokens;
+					resolve({clientId, clientSecret, tokens});
+					res.end("Authentication successful! Please return to Obsidian.");
 				} catch (e) {
 					reject(e);
 				} finally {
@@ -55,29 +102,32 @@ export class GoogleAuthenticator {
 				}
 			});
 
-			try {
-				setTimeout(function() {
-					server.close();
-					console.warn("Timeout [30s]: closing oauth server");
-				}, 30000);
+			const timeout = setTimeout(() => {
+				server.close();
+				console.warn("Timeout [30s]: closing oauth server");
+			}, 30000);
 
-				server.listen(freePort, () => {
-					const address = server.address();
-					// open the browser to the authorize url to start the workflow
-					const authorizeUrl = client.generateAuthUrl({
-						redirect_uri: `http://localhost:${freePort}`,
-						access_type: 'offline',
-						scope: this.scopes.join(' '),
-					});
-					open(authorizeUrl);
-				});
-			} catch (e) {
-				if (e.code == "EADDRINUSE") {
+			server.on("close", () => clearTimeout(timeout));
+
+			server.on("error", (err: NodeJS.ErrnoException) => {
+				if (err.code === "EADDRINUSE") {
 					console.warn("Address in use, the server connection will be closed soon...");
 				} else {
-					console.warn("OAuth server error: ", e);
+					console.warn("OAuth server error: ", err);
 				}
-			}
+				reject(err);
+			});
+
+			server.listen(freePort, () => {
+				const params = new URLSearchParams({
+					client_id: clientId,
+					redirect_uri: redirectUri,
+					response_type: "code",
+					access_type: "offline",
+					scope: this.scopes.join(" "),
+				});
+				window.open(`${GOOGLE_AUTH_URL}?${params.toString()}`);
+			});
 		});
 	}
 }

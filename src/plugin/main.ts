@@ -22,7 +22,7 @@ export default class MagicCalendar extends Plugin implements PluginValue{
 	private _cloudController: CloudController;
 	private _cloudEventFactory: CloudEventFactory;
 	private _appSetting: AppSetting;
-	settings: SettingInterface;
+	declare settings: SettingInterface;
 	private _pluginPath: string;
 	private _statusModal: StatusModal;
 

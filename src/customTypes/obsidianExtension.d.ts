@@ -1,7 +1,6 @@
-// Import the necessary types from Obsidian
-import { MarkdownView } from 'obsidian';
-
 // Extend the existing type definition for MarkdownView
+export {};
+
 declare module 'obsidian' {
 	interface MarkdownPreviewView {
 		renderer: {

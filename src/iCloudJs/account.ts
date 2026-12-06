@@ -1,5 +1,4 @@
 import iCloudService from "./index";
-import iCloudMisc from "./iCloudMisc";
 
 export interface iCloudDevices {
     devices: Array<{
