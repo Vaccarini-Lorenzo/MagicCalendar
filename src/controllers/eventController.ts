@@ -12,10 +12,10 @@ import {logger} from "../misc/logger";
 class EventController {
 	private readonly _pathEventMap: Map<string, Event[]>;
 	private readonly _uuidEventMap: Map<string, Event>;
-	private _currentEvent: Event;
 	private _store: ProcessedEventStore | null = null;
 	private _cloudController: CloudController | undefined;
 	private _cloudEventFactory: CloudEventFactory;
+	private _onEventSynced: (() => Promise<void>) | null = null;
 
 	constructor() {
 		this._pathEventMap = new Map<string, Event[]>();
@@ -36,6 +36,10 @@ class EventController {
 
 	injectCloudControllerFactory(cloudEventFactory: CloudEventFactory) {
 		this._cloudEventFactory = cloudEventFactory;
+	}
+
+	setOnEventSyncedCallback(cb: () => Promise<void>) {
+		this._onEventSynced = cb;
 	}
 
 	async init(): Promise<void> {
@@ -96,17 +100,23 @@ class EventController {
 
 	createNewEvent(sentence: Sentence): Event {
 		const cloudEvent = this._cloudEventFactory.createNewCloudEvent(sentence);
-		const newEvent = new Event(cloudEvent, sentence);
-		this._currentEvent = newEvent;
-		return newEvent;
+		return new Event(cloudEvent, sentence);
 	}
 
-	processEvent(filePath: string, sync: boolean) {
-		if (this._cloudController == undefined) {
+	processEvent(event: Event, filePath: string, sync: boolean, editedTitle?: string): void {
+		if (sync && this._cloudController == undefined) {
 			new Notice("Please select your calendar provider first!");
 			return;
 		}
-		const event = this._currentEvent;
+		if (editedTitle !== undefined && editedTitle.trim().length > 0) {
+			const cleanTitle = editedTitle.trim();
+			event.sentence.eventNoun = cleanTitle;
+			event.value.cloudEventTitle = cleanTitle;
+			if ("summary" in event.value) {
+				(event.value as {summary?: string}).summary = cleanTitle;
+			}
+		}
+
 		const fileEvents = this._pathEventMap.get(filePath);
 		if (fileEvents == undefined) {
 			this._pathEventMap.set(filePath, [event]);
@@ -119,14 +129,22 @@ class EventController {
 
 		void this.persistProcessedEvent(filePath, event);
 
-		if (!sync) return;
-		this._cloudController.pushEvent(event.value).then(status => {
-			if (status) new Notice("The event has been synchronized.");
-			else new Notice("Could not synchronize the event. Enable debug mode in settings for details.");
-		}).catch(err => {
-			logger.error("Error pushing event to calendar provider", err);
-			new Notice("Could not synchronize the event. Enable debug mode in settings for details.");
-		});
+		if (!sync || !this._cloudController) return;
+		this._cloudController
+			.pushEvent(event.value)
+			.then(status => {
+				if (status) {
+					new Notice("The event has been synchronized.");
+					cacheController.invalidate();
+					if (this._onEventSynced) void this._onEventSynced();
+				} else {
+					new Notice("Could not synchronize the event. Enable debug mode in settings for details.");
+				}
+			})
+			.catch(err => {
+				logger.error("Error pushing event to calendar provider", err);
+				new Notice("Could not synchronize the event. Enable debug mode in settings for details.");
+			});
 	}
 
 	private async persistProcessedEvent(filePath: string, event: Event): Promise<void> {

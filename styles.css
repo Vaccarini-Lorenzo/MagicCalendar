@@ -135,159 +135,169 @@
 
 
 
-/* TEXT HIGHLIGHT */
-.highlightedTextStatic {
-	background-color: #3c2c54;
+/* NLP EDITOR HIGHLIGHT & POPOVER — Theme-Native */
+
+.mc-nlp-editing-mark {
+	border-bottom: 1.5px dashed var(--interactive-accent);
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+}
+
+.mc-nlp-secondary-mark {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+	border-bottom: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+}
+
+.mc-nlp-widget {
 	position: relative;
-	color: white;
-	padding: 3px;
+	display: inline-flex;
+	align-items: baseline;
+	vertical-align: baseline;
 }
 
-.underlinedTextDynamic {
-	-webkit-animation: 0.6s underline 0.3s 1 normal forwards;
-	background: linear-gradient(90deg, #503d6e 50%, rgba(255, 255, 255, 0) 50%);
-	background-size: 200% 15%;
-	padding: 2px;
-	background-position: 200% 135%;
-	background-repeat: no-repeat;
-	pointer-events: none;
+.mc-nlp-anchor {
+	display: inline;
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 36%, transparent);
+	color: var(--text-normal);
+	cursor: pointer;
+	transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-@-webkit-keyframes underline {
-	to {
-		background-position: 0 100%;
-	}
+.mc-nlp-widget:hover .mc-nlp-anchor,
+.mc-nlp-widget:focus-within .mc-nlp-anchor {
+	background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+	border-color: var(--interactive-accent);
 }
 
-@keyframes underline {
-	to {
-		background-position: 0 100%;
-	}
-}
-
-@-webkit-keyframes highlight {
-	to {
-		background-position: 0 0;
-	}
-}
-
-@keyframes highlight {
-	to {
-		background-position: 0 0;
-	}
-}
-
-
-
-
-
-
-/* TEXT HOVER BUBBLE */
-ul.magicCalendarNavUL {
-	margin: 0;
-	padding: 0;
-	display: inline-block;
-}
-
-ul.magicCalendarNavUL span {
-	display: block;
-	position: relative;
-	text-decoration: none;
-}
-
-.magicCalendarHoverBubble {
-	font-size: 70%;
-	width: max-content;
-	background: #d5d5d5;
-	color: #1c1c1c;
-	opacity: 0;
-	padding: 10px;
+.mc-nlp-popover {
 	position: absolute;
-	visibility: hidden;
-	border-radius: 3px;
-	transition: all 0.25s;
-	/*display: flex;*/
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-}
-
-.magicCalendarHoverBubble p {
-	text-align: center;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 40;
+	min-width: 248px;
+	max-width: 320px;
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	color: var(--text-normal);
+	font-family: var(--font-interface);
+	font-size: 0.82rem;
+	line-height: 1.35;
 	display: flex;
 	flex-direction: column;
-	padding: 5px;
+	gap: 7px;
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transform: translateY(-2px);
+	transition: opacity 150ms ease, transform 150ms ease, visibility 150ms ease;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 
-.magicCalendarHoverBubble button {
-	display: block;
-	margin: 0 auto;
-	text-align: center;
-}
-
-.magicCalendarBubblePosition {
-	top: 100%;
-	height: inherit;
-	left: 0;
-	bottom: auto;
-}
-
-.magicCalendarHoverBubble:after,
-.magicCalendarBubblePosition:after {
-	border: 9px solid transparent;
-	border-top-color: #d5d5d5;
-	top: -15px;
-	content: '';
-	height: 0;
-	left: 0;
-	margin: 0 auto;
+/* Invisible hover bridge so pointer moving from anchor pill into popover doesn't close it */
+.mc-nlp-popover::before {
+	content: "";
 	position: absolute;
+	top: -8px;
+	left: 0;
 	right: 0;
-	width: 0;
-	rotate: 180deg;
+	height: 8px;
 }
 
-.magicCalendarGridContainer {
-	/*border:1px solid #000;*/
-	display: grid;
-	grid-template-columns: auto auto;
-	grid-gap: 10px;
-}
-
-/* Bubble hover */
-ul.magicCalendarNavUL span:hover .magicCalendarHoverBubble {
+.mc-nlp-widget:hover .mc-nlp-popover,
+.mc-nlp-widget:focus-within .mc-nlp-popover {
 	opacity: 1;
 	visibility: visible;
-	transition: all 0.25s;
-	z-index: 5;
+	pointer-events: auto;
+	transform: translateY(0);
 }
 
-.magicCalendarGridRow {
-	/*	border:1px solid #000; */
-	display: grid;
-	grid-template-columns: auto auto;
-	padding: 10px 0 0 0;
+.mc-nlp-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
 }
 
-.magicCalendarSyncButton.magicCalendarSyncButton {
-	padding: 0;
-	text-align: center;
-	background-color: #1c1c1c;
-	color: #d5d5d5;
-	margin: 5%;
+.mc-nlp-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-muted);
+	flex-shrink: 0;
 }
 
-.magicCalendarIconBar {
-	/*border:1px solid #000;*/
-	font-size: 170%;
-	margin: -5px;
-	align-self: center;
+.mc-nlp-icon svg {
+	width: 14px;
+	height: 14px;
 }
 
-.magicCalendarEventDataBar {
-	font-size: 85%;
-	align-self: center;
-	white-space: initial;
+.mc-nlp-title-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	padding: 4px 7px;
+	border-radius: 5px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 0.82rem;
+	font-weight: 550;
+}
+
+.mc-nlp-title-input:focus {
+	outline: none;
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+}
+
+.mc-nlp-meta {
+	font-variant-numeric: tabular-nums;
+	font-size: 0.78rem;
+	color: var(--text-muted);
+}
+
+.mc-nlp-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	padding-top: 4px;
+	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+}
+
+.mc-nlp-btn.mc-nlp-btn {
+	font-family: var(--font-interface);
+	font-size: 0.76rem;
+	font-weight: 600;
+	padding: 4px 10px;
+	height: auto;
+	border-radius: 5px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.mc-nlp-btn.mc-nlp-btn:hover {
+	background: var(--background-modifier-hover);
+}
+
+.mc-nlp-btn.mc-nlp-btn.is-primary {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.mc-nlp-btn.mc-nlp-btn.is-primary:hover {
+	filter: brightness(1.06);
 }
 
 

@@ -26,8 +26,7 @@
 	"license": "MIT",
 	"dependencies": {
 		"chrono-node": "^2.10.3",
-		"wink-eng-lite-web-model": "^1.8.1",
-		"wink-nlp": "^2.4.0"
+		"compromise": "^14.21.0"
 	},
 	"devDependencies": {
 		"@codemirror/state": "^6.7.6",

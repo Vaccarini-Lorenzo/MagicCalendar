@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import {startMockCalDavServer} from "./mock-caldav-server.mjs";
 import {verifyInlineViewsAndDragDrop} from "./inline-view-checks.mjs";
+import {verifyNlpEditorAndSync} from "./nlp-editor-checks.mjs";
 import {
 	assert,
 	createIsolatedVaultWorkspace,
@@ -119,37 +120,8 @@ async function runTests() {
 		// 5 & 5b. Inline fenced Agenda, compact legacy Timeline, Vertical toggle & drag-and-drop reschedule
 		await verifyInlineViewsAndDragDrop(cdp, caldav, record);
 
-		// 6 & 7. NLP highlight widget detects sentence & Sync sends real CalDAV PUT + writes processed-events.json
-		await cdp.eval(`(async () => {
-			const leaf = window.app.workspace.activeLeaf;
-			await leaf.setViewState({type: "markdown", state: {...leaf.getViewState().state, mode: "source"}});
-		})()`);
-		const widgetFound = await waitFor(
-			() =>
-				cdp.eval(`(() => {
-					const syncBtn = [...document.querySelectorAll(".magicCalendarSyncButton")].find(b => b.textContent === "Sync");
-					const details = [...document.querySelectorAll(".magicCalendarEventDataBar")].map(e => e.textContent.trim());
-					return syncBtn ? {details} : null;
-				})()`),
-			"NLP highlight widget in CodeMirror 6 editor"
-		);
-		record("6. NLP editor widget detects natural-language event", true, widgetFound.details.join(" | "));
-
-		const eventsBeforePut = caldav.events.size;
-		await cdp.eval(`[...document.querySelectorAll(".magicCalendarSyncButton")].find(b => b.textContent === "Sync").click()`);
-		await waitFor(() => caldav.events.size > eventsBeforePut, "CalDAV PUT request for synced NLP event");
-		const processedPath = path.join(pluginDir, "processed-events.json");
-		const processedData = await waitFor(() => {
-			if (!fs.existsSync(processedPath)) return null;
-			try {
-				const raw = fs.readFileSync(processedPath, "utf8");
-				return raw.trim() ? JSON.parse(raw) : null;
-			} catch {
-				return null;
-			}
-		}, "processed-events.json written via vault.adapter");
-		assert(processedData.events.length === 1, `Expected 1 processed event, got ${processedData.events.length}`);
-		record("7. Clicking Sync sends real CalDAV PUT & writes processed-events.json", true, `title="${processedData.events[0].eventNoun}"`);
+		// 6 & 7. Multi-line NLP widgets, false-positive filtering, inline title editing & real CalDAV PUT
+		await verifyNlpEditorAndSync(cdp, caldav, pluginDir, record);
 
 		// 8. Settings tab dropdown & banned pattern persistence
 		await cdp.eval(`(() => {

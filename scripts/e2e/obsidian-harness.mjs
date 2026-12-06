@@ -75,9 +75,16 @@ export function createIsolatedVaultWorkspace() {
 	fs.writeFileSync(
 		path.join(vaultDir, "TestNote.md"),
 		[
+			"---",
+			"title: MagicCalendar E2E Note",
+			"created: 2026-05-12",
+			"---",
 			"# MagicCalendar E2E Test",
 			"",
 			"I have a team meeting on 2026/05/12 from 14:00 to 15:00.",
+			"- [ ] Dentist appointment with Dr. Priya on 2026-05-13 at 16:00",
+			"We discussed the old roadmap on 2024-01-10.",
+			"- [x] Completed task on 2026-05-13 at 10:00",
 			"",
 			"```magic-calendar",
 			"from: 2026-05-12",

@@ -36,6 +36,7 @@ export class CloudEventFactory {
 			cloudEventTitle: sentence.eventNoun,
 			cloudEventStartDate: sentence.startDate,
 			cloudEventEndDate: sentence.endDate,
+			allDay: sentence.allDay,
 			summary: sentence.eventNoun,
 			start: {dateTime: startDateTime, timeZone: this.settings.tz},
 			end: {dateTime: endDateTime, timeZone: this.settings.tz},
@@ -49,6 +50,7 @@ export class CloudEventFactory {
 			cloudEventTitle: sentence.eventNoun,
 			cloudEventStartDate: sentence.startDate,
 			cloudEventEndDate: sentence.endDate,
+			allDay: sentence.allDay,
 		};
 	}
 

@@ -1,21 +1,55 @@
-import { RangeSetBuilder } from "@codemirror/state";
-import nplController from "../controllers/nlpController";
-import { HighlightWidget } from "./highlightWidget";
-import { Decoration, DecorationSet, EditorView, PluginSpec, PluginValue, ViewPlugin, ViewUpdate } from "@codemirror/view";
-import { Sentence } from "../model/sentence";
+import {RangeSetBuilder, StateEffect} from "@codemirror/state";
+import {
+	Decoration,
+	DecorationSet,
+	EditorView,
+	PluginSpec,
+	PluginValue,
+	ViewPlugin,
+	ViewUpdate,
+} from "@codemirror/view";
+import nlpController, {NlpProcessResult} from "../controllers/nlpController";
 import eventController from "../controllers/eventController";
+import {HighlightEventDetails, HighlightWidget} from "./highlightWidget";
+import {Sentence} from "../model/sentence";
 import Event from "../model/event";
-import { Misc } from "../misc/misc";
+import {Misc} from "../misc/misc";
+import {findIgnoredDocumentLines} from "../nlp/markdownLineFilter";
+
+export const refreshNlpDecorationsEffect = StateEffect.define<void>();
+
+interface CachedLineEval {
+	version: number;
+	filePath: string;
+	lineText: string;
+	result: NlpProcessResult | null;
+}
+
+const MAX_LINE_CACHE_ENTRIES = 500;
 
 class NLPPlugin implements PluginValue {
 	decorations: DecorationSet;
+	private readonly lineCache = new Map<string, CachedLineEval>();
+	private cacheEpoch = 0;
 
 	constructor(view: EditorView) {
 		this.decorations = this.buildDecorations(view);
 	}
 
-	update(update: ViewUpdate) {
-		if (update.docChanged || update.viewportChanged) {
+	update(update: ViewUpdate): void {
+		const hasRefreshEffect = update.transactions.some(tr =>
+			tr.effects.some(eff => eff.is(refreshNlpDecorationsEffect))
+		);
+		if (hasRefreshEffect) {
+			this.lineCache.clear();
+			this.cacheEpoch++;
+		}
+		if (
+			hasRefreshEffect ||
+			update.docChanged ||
+			update.viewportChanged ||
+			update.selectionSet
+		) {
 			this.decorations = this.buildDecorations(update.view);
 		}
 	}
@@ -23,96 +57,115 @@ class NLPPlugin implements PluginValue {
 	buildDecorations(view: EditorView): DecorationSet {
 		const filePath = Misc.getCurrentFilePath();
 		const builder = new RangeSetBuilder<Decoration>();
-		const documentLines = view.state.doc.slice(view.viewport.from, view.viewport.to).toJSON();
-		documentLines.some((line, i) => {
-			const matches = nplController.process(new Sentence(filePath, line));
-			if(!matches) return false;
-			const eventDetailString = this.getEventDetail(matches.event);
-			matches.selection.forEach(match => {
-				const matchMetadata = this.getMatchTextMetadata(documentLines, view.viewport.from, i, line, match);
-				if(!matchMetadata) return;
-				const decoration = this.getDecoration(matches.selection, match, matchMetadata, (sync) => {
-					eventController.processEvent(filePath, sync);
-					view.setState(view.state);
-				}, eventDetailString);
-				try{
+		const doc = view.state.doc;
+		const settingsVersion = nlpController.getSettingsVersion() + this.cacheEpoch * 10000;
+
+		// Identify frontmatter & fenced code-block lines across the document up to viewport end
+		const endLineNum = doc.lineAt(view.viewport.to).number;
+		const allLinesUpToViewport: string[] = [];
+		for (let ln = 1; ln <= endLineNum; ln++) {
+			allLinesUpToViewport.push(doc.line(ln).text);
+		}
+		const ignoredLines = findIgnoredDocumentLines(allLinesUpToViewport);
+
+		const startLineNum = doc.lineAt(view.viewport.from).number;
+		const selection = view.state.selection.main;
+
+		for (let ln = startLineNum; ln <= endLineNum; ln++) {
+			// Skip frontmatter and fenced code blocks (0-based index)
+			if (ignoredLines.has(ln - 1)) continue;
+
+			const line = doc.line(ln);
+			if (!line.text.trim()) continue;
+
+			const matched = this.evaluateLineCached(filePath, line.text, settingsVersion);
+			if (!matched || matched.event.processed) continue;
+
+			const details = this.formatEventDetails(matched.event);
+
+			for (const range of matched.selection) {
+				const from = line.from + range.index;
+				const to = line.from + range.endIndex;
+				if (from < 0 || to > doc.length || from >= to) continue;
+
+				// Cursor-aware Live Preview: when cursor is inside/touching the anchor, show underline instead of replacing text
+				const cursorOverlaps =
+					(selection.from >= from && selection.from <= to) ||
+					(selection.to >= from && selection.to <= to) ||
+					(selection.from <= from && selection.to >= to);
+
+				if (range.type !== "anchor" || cursorOverlaps) {
 					builder.add(
-						matchMetadata.startsFrom,
-						matchMetadata.endsTo,
-						decoration
+						from,
+						to,
+						Decoration.mark({class: range.type === "anchor" ? "mc-nlp-editing-mark" : "mc-nlp-secondary-mark"})
 					);
-				} catch {
-					// Nothing to see here
+				} else {
+					const matchedEvent = matched.event;
+					const widget = new HighlightWidget(
+						range.value,
+						details,
+						(sync, editedTitle) => {
+							eventController.processEvent(matchedEvent, filePath, sync, editedTitle);
+							this.lineCache.clear();
+							this.cacheEpoch++;
+							view.dispatch({effects: refreshNlpDecorationsEffect.of()});
+						}
+					);
+					builder.add(from, to, Decoration.replace({widget}));
 				}
-			});
-			return true;
-		})
+			}
+		}
+
 		return builder.finish();
 	}
 
-	destroy() {
-		// ...
+	destroy(): void {
+		this.lineCache.clear();
 	}
 
-	private getMatchTextMetadata(documentLines: string[], viewPortFrom: number, currentIndex: number, line: string, match: {value, index, type}): {startsFrom, endsTo, capitalizedMatch} | null {
-		let previousChars = viewPortFrom;
-		for (let j=0; j < currentIndex; j++){
-			previousChars += documentLines[j].length + 1;
+	private evaluateLineCached(
+		filePath: string,
+		lineText: string,
+		version: number
+	): NlpProcessResult | null {
+		const key = `${version}::${filePath}::${lineText}`;
+		const cached = this.lineCache.get(key);
+		if (cached) return cached.result;
+
+		const result = nlpController.process(new Sentence(filePath, lineText));
+		if (this.lineCache.size >= MAX_LINE_CACHE_ENTRIES) {
+			this.lineCache.clear();
 		}
-		const indexOfMatch = line.toLowerCase().indexOf(match.value.toLowerCase());
-		if(indexOfMatch == -1) return null;
-		const capitalizedMatch = line.substring(indexOfMatch, indexOfMatch + match.value.length)
-		const startsFrom = previousChars + indexOfMatch;
-		const endsTo = startsFrom + match.value.length;
-		return {
-			startsFrom,
-			endsTo,
-			capitalizedMatch
-		}
+		this.lineCache.set(key, {version, filePath, lineText, result});
+		return result;
 	}
 
-
-	private getDecoration(matches: {value, index, type}[], match: {value, index, type}, matchMetadata: { startsFrom; endsTo; capitalizedMatch }, highlightWidgetCallback: (sync: boolean) => void, eventDetailString): Decoration {
-		let decoration = Decoration.mark({
-			tagName: "span",
-			class: "underlinedTextDynamic"
-			});
-		//let widget: WidgetType = new HighlightWidget(matchMetadata.capitalizedMatch, eventDetailString, highlightWidgetCallback , this.widgetFirstLoad);
-		const isExplicitDatePresent = matches.filter(match => match.type == "date" || match.type == "ordinalDate" || match.type == "ordinalDateReverse").length > 0;
-		// If there is no explicit date, highlight the exactTime/timeRange
-		// e.g.: At 2 o'clock I'll join a meeting  <-  2 o'clock should be highlighted
-		if((isExplicitDatePresent &&  (match.type == "date" || match.type == "ordinalDate" || match.type == "ordinalDateReverse")) || (!isExplicitDatePresent && (match.type == "timeRange" || match.type == "exactTime"))){
-			const widget = new HighlightWidget(matchMetadata.capitalizedMatch, eventDetailString, highlightWidgetCallback);
-			decoration = Decoration.replace({
-				widget
-			});
-		}
-		return decoration;
-	}
-
-	private getEventDetail(event: Event): {title, dateString, timeString, hasTimeDetails} {
+	private formatEventDetails(event: Event): HighlightEventDetails {
 		const title = event.value.cloudEventTitle;
-		const startDate = event.value.cloudEventStartDate;
-		const endDate = event.value.cloudEventEndDate;
+		const start = event.value.cloudEventStartDate;
+		const end = event.value.cloudEventEndDate;
+		const allDay = Boolean(event.value.allDay || event.sentence.allDay);
 
-		const startDateString = `${startDate.getFullYear()}/${Misc.fromSingleToDoubleDigit(startDate.getMonth() + 1)}/${Misc.fromSingleToDoubleDigit(startDate.getDate())}`
-		const endDateString = `${endDate.getFullYear()}/${Misc.fromSingleToDoubleDigit(endDate.getMonth() + 1)}/${Misc.fromSingleToDoubleDigit(endDate.getDate())}`;
-		const startTimeString = `${Misc.fromSingleToDoubleDigit(startDate.getHours())}:${Misc.fromSingleToDoubleDigit(startDate.getMinutes())}`;
-		const endTimeString = `${Misc.fromSingleToDoubleDigit(endDate.getHours())}:${Misc.fromSingleToDoubleDigit(endDate.getMinutes())}`
+		const fmtDate = (d: Date) =>
+			`${d.getFullYear()}/${Misc.fromSingleToDoubleDigit(d.getMonth() + 1)}/${Misc.fromSingleToDoubleDigit(d.getDate())}`;
+		const fmtTime = (d: Date) =>
+			`${Misc.fromSingleToDoubleDigit(d.getHours())}:${Misc.fromSingleToDoubleDigit(d.getMinutes())}`;
 
-		let dateString = startDateString;
-		if (startDateString != endDateString) dateString += ` -  ${endDateString}`;
+		const startDateStr = fmtDate(start);
+		// For exclusive all-day end midnight, subtract 1 day for human display
+		const displayEnd = allDay ? new Date(end.getTime() - 1) : end;
+		const endDateStr = fmtDate(displayEnd);
 
-		let timeString = startTimeString;
-		if(startTimeString != endTimeString) timeString += ` - ${endTimeString}`;
-
-		const hasTimeDetails = startTimeString != "00:00";
+		const dateString = startDateStr === endDateStr ? startDateStr : `${startDateStr} – ${endDateStr}`;
+		const timeString = `${fmtTime(start)} – ${fmtTime(end)}`;
 
 		return {
+			uuid: event.value.cloudEventUUID,
 			title,
 			dateString,
 			timeString,
-			hasTimeDetails
+			allDay,
 		};
 	}
 }
@@ -121,9 +174,6 @@ const pluginSpec: PluginSpec<NLPPlugin> = {
 	decorations: (value: NLPPlugin) => value.decorations,
 };
 
-const nlpPlugin = ViewPlugin.fromClass(
-	NLPPlugin,
-	pluginSpec
-);
+const nlpPlugin = ViewPlugin.fromClass(NLPPlugin, pluginSpec);
 
 export default nlpPlugin;

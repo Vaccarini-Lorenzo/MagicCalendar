@@ -2,6 +2,7 @@ import {App, PluginSettingTab, Setting, TextComponent} from "obsidian";
 import MagicCalendar from "./main";
 import {CalendarProvider, getProviderLabel} from "../model/cloudCalendar/calendarProvider";
 import {CalendarViewMode} from "../model/calendarViewQuery";
+import {DetectionSensitivity} from "../nlp/eventExtractor";
 import {CalendarInfo} from "../controllers/cloudController";
 import {settingListHTML} from "./settingListHTML";
 
@@ -10,6 +11,7 @@ export interface SettingInterface {
 	calendar: string;
 	calendarProvider: CalendarProvider;
 	defaultView: CalendarViewMode;
+	nlpSensitivity: DetectionSensitivity;
 	bannedPatterns: string[];
 	customSymbol: string;
 	syncIntervalMinutes: number;
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: SettingInterface = {
 	calendar: "none",
 	calendarProvider: CalendarProvider.NOT_SELECTED,
 	defaultView: "agenda",
+	nlpSensitivity: "balanced",
 	bannedPatterns: [],
 	customSymbol: "",
 	syncIntervalMinutes: 5,
@@ -118,6 +121,20 @@ export class AppSetting extends PluginSettingTab {
 					const parsed = Number(value);
 					if (!Number.isFinite(parsed) || parsed < 0) return;
 					this.plugin.settings.syncIntervalMinutes = Math.floor(parsed);
+					await this.plugin.updateSettings();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Event detection sensitivity")
+			.setDesc("Controls how eager natural-language event detection is while writing notes.")
+			.addDropdown(dropdown => {
+				dropdown.addOption("strict", "Strict (explicit time or tasks)");
+				dropdown.addOption("balanced", "Balanced (recommended)");
+				dropdown.addOption("relaxed", "Relaxed (any upcoming date)");
+				dropdown.setValue(this.plugin.settings.nlpSensitivity ?? "balanced");
+				dropdown.onChange(async value => {
+					this.plugin.settings.nlpSensitivity = value as DetectionSensitivity;
 					await this.plugin.updateSettings();
 				});
 			});

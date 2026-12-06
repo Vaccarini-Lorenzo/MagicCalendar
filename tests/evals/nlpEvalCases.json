@@ -1,0 +1,1020 @@
+[
+  {
+    "id": "nom-01",
+    "category": "nominal",
+    "text": "I have a team meeting on 2026/05/14 from 14:00 to 15:00.",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "team meeting"
+    ],
+    "expectedStartDate": "2026-05-14",
+    "expectedStartHour": 14,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 15,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-02",
+    "category": "nominal",
+    "text": "Dentist appointment next Tuesday at 15:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "dentist appointment"
+    ],
+    "expectedStartDate": "2026-05-19",
+    "expectedStartHour": 15,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-03",
+    "category": "nominal",
+    "text": "Dinner with Sarah tomorrow at 8pm",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "dinner",
+      "sarah"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 20,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-04",
+    "category": "nominal",
+    "text": "Q3 OKR review with Priya on May 18 from 10:00 to 11:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "okr review",
+      "priya"
+    ],
+    "expectedStartDate": "2026-05-18",
+    "expectedStartHour": 10,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 11,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-05",
+    "category": "nominal",
+    "text": "Call mom at 7pm",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "call mom"
+    ],
+    "expectedStartDate": "2026-05-12",
+    "expectedStartHour": 19,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-06",
+    "category": "nominal",
+    "text": "Physio tomorrow 9am",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "physio"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 9,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-07",
+    "category": "nominal",
+    "text": "Remember to submit tax return by 2026-05-25",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "submit tax return"
+    ],
+    "expectedTitleExcludes": [
+      "remember to"
+    ],
+    "expectedStartDate": "2026-05-25",
+    "expectedAllDay": true
+  },
+  {
+    "id": "nom-08",
+    "category": "nominal",
+    "text": "We will meet Alex on Friday at 11:00 to discuss the launch",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "alex",
+      "launch"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 11,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-09",
+    "category": "nominal",
+    "text": "Flight to Berlin on June 2 at 06:45",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "flight to berlin"
+    ],
+    "expectedStartDate": "2026-06-02",
+    "expectedStartHour": 6,
+    "expectedStartMinute": 45,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-10",
+    "category": "nominal",
+    "text": "Kubernetes upgrade maintenance window on 2026-05-20 from 21:00 to 23:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "kubernetes upgrade"
+    ],
+    "expectedStartDate": "2026-05-20",
+    "expectedStartHour": 21,
+    "expectedEndHour": 23,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-11",
+    "category": "nominal",
+    "text": "Coffee with Marco this Thursday at 10:30am",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "coffee",
+      "marco"
+    ],
+    "expectedStartDate": "2026-05-14",
+    "expectedStartHour": 10,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-12",
+    "category": "nominal",
+    "text": "I'll call Dr. Patel tomorrow at 16:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "call",
+      "patel"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 16,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-13",
+    "category": "nominal",
+    "text": "Product demo on May 22 from 2pm to 3:30pm",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "product demo"
+    ],
+    "expectedStartDate": "2026-05-22",
+    "expectedStartHour": 14,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 15,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-14",
+    "category": "nominal",
+    "text": "Annual company offsite on 2026-06-10",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "company offsite"
+    ],
+    "expectedStartDate": "2026-06-10",
+    "expectedAllDay": true
+  },
+  {
+    "id": "nom-15",
+    "category": "nominal",
+    "text": "Architecture sync with Mei-Ling on May 15 at 9:30am",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "architecture sync",
+      "mei-ling"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 9,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-16",
+    "category": "nominal",
+    "text": "Need to renew passport on May 28",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "renew passport"
+    ],
+    "expectedTitleExcludes": [
+      "need to"
+    ],
+    "expectedStartDate": "2026-05-28",
+    "expectedAllDay": true
+  },
+  {
+    "id": "nom-17",
+    "category": "nominal",
+    "text": "Standup today at 10:15",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "standup"
+    ],
+    "expectedStartDate": "2026-05-12",
+    "expectedStartHour": 10,
+    "expectedStartMinute": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-18",
+    "category": "nominal",
+    "text": "Guitar lesson next Wednesday 18:00-19:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "guitar lesson"
+    ],
+    "expectedStartDate": "2026-05-20",
+    "expectedStartHour": 18,
+    "expectedEndHour": 19,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-19",
+    "category": "nominal",
+    "text": "Board presentation on the 21st of May at 14:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "board presentation"
+    ],
+    "expectedStartDate": "2026-05-21",
+    "expectedStartHour": 14,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "nom-20",
+    "category": "nominal",
+    "text": "Lunch with Matteo on Friday 12:30 to 13:45",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "lunch",
+      "matteo"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 12,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 13,
+    "expectedEndMinute": 45,
+    "expectedAllDay": false
+  },
+  {
+    "id": "task-01",
+    "category": "tasks",
+    "text": "- [ ] Send quarterly invoice by 2026-05-18",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "send quarterly invoice"
+    ],
+    "expectedTitleExcludes": [
+      "- [ ]"
+    ],
+    "expectedStartDate": "2026-05-18",
+    "expectedAllDay": true
+  },
+  {
+    "id": "task-02",
+    "category": "tasks",
+    "text": "- [ ] Review PR #142 with Elena tomorrow at 11:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "review pr #142",
+      "elena"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 11,
+    "expectedAllDay": false
+  },
+  {
+    "id": "task-03",
+    "category": "tasks",
+    "text": "* Follow up with vendor next Monday at 9am",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "follow up with vendor"
+    ],
+    "expectedStartDate": "2026-05-18",
+    "expectedStartHour": 9,
+    "expectedAllDay": false
+  },
+  {
+    "id": "task-04",
+    "category": "tasks",
+    "text": "> Reminder: Team retrospective on 2026-05-15 at 16:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "team retrospective"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 16,
+    "expectedAllDay": false
+  },
+  {
+    "id": "task-05",
+    "category": "tasks",
+    "text": "- [ ] Book summer flights on May 16",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "book summer flights"
+    ],
+    "expectedStartDate": "2026-05-16",
+    "expectedAllDay": true
+  },
+  {
+    "id": "task-06",
+    "category": "tasks",
+    "text": "- [x] Send quarterly invoice by 2026-05-18",
+    "shouldDetect": false
+  },
+  {
+    "id": "task-07",
+    "category": "tasks",
+    "text": "- [X] Dentist appointment tomorrow at 15:30",
+    "shouldDetect": false
+  },
+  {
+    "id": "tricky-01",
+    "category": "tricky",
+    "text": "I finished my notes, and I have a dentist appointment with Dr. Priya next Tuesday at 15:30.",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "dentist appointment",
+      "priya"
+    ],
+    "expectedTitleExcludes": [
+      "finished my notes"
+    ],
+    "expectedStartDate": "2026-05-19",
+    "expectedStartHour": 15,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-02",
+    "category": "tricky",
+    "text": "On Friday at 14:00, we are having a sprint planning session.",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "sprint planning"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 14,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-03",
+    "category": "tricky",
+    "text": "Tomorrow at 10am: Architecture review with backend team",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "architecture review"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 10,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-04",
+    "category": "tricky",
+    "text": "Meet [[Lorenzo]] at 17:00 tomorrow to review **MagicCalendar**",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "lorenzo",
+      "magiccalendar"
+    ],
+    "expectedTitleExcludes": [
+      "[[",
+      "]]",
+      "**"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 17,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-05",
+    "category": "tricky",
+    "text": "See [Project Spec](https://example.com/2020/01/01/spec) before design review tomorrow at 13:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "design review"
+    ],
+    "expectedTitleExcludes": [
+      "https://"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 13,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-06",
+    "category": "tricky",
+    "text": "2026-05-19 09:00 @Board Sync@",
+    "shouldDetect": true,
+    "customSymbol": "@",
+    "expectedTitleIncludes": [
+      "board sync"
+    ],
+    "expectedStartDate": "2026-05-19",
+    "expectedStartHour": 9,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-07",
+    "category": "tricky",
+    "text": "We need to talk about hiring on May 14 at 15:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "talk about hiring"
+    ],
+    "expectedTitleExcludes": [
+      "we need to"
+    ],
+    "expectedStartDate": "2026-05-14",
+    "expectedStartHour": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "tricky-08",
+    "category": "tricky",
+    "text": "I'm going to pick up dry cleaning tomorrow at 18:15",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "pick up dry cleaning"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 18,
+    "expectedStartMinute": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "edge-01",
+    "category": "edge_time",
+    "text": "Late night server cutover on 2026-05-14 from 22:00 to 01:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "server cutover"
+    ],
+    "expectedStartDate": "2026-05-14",
+    "expectedStartHour": 22,
+    "expectedEndHour": 1,
+    "expectedAllDay": false
+  },
+  {
+    "id": "edge-02",
+    "category": "edge_time",
+    "text": "Conference trip from May 20 to May 22",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "conference trip"
+    ],
+    "expectedStartDate": "2026-05-20",
+    "expectedAllDay": true
+  },
+  {
+    "id": "edge-03",
+    "category": "edge_time",
+    "text": "Noon check-in tomorrow at noon",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "check-in"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 12,
+    "expectedStartMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "edge-04",
+    "category": "edge_time",
+    "text": "1st-floor badge pickup tomorrow at 11:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "1st-floor badge pickup"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 11,
+    "expectedAllDay": false
+  },
+  {
+    "id": "edge-05",
+    "category": "edge_time",
+    "text": "Workshop in 3 days at 14:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "workshop"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 14,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "fp-past-01",
+    "category": "false_positive_past",
+    "text": "We discussed the migration plan on 2025-03-10.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-02",
+    "category": "false_positive_past",
+    "text": "Albert Einstein was born on 1879-03-14 in Ulm.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-03",
+    "category": "false_positive_past",
+    "text": "Finished the database migration on 2026-01-15.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-04",
+    "category": "false_positive_past",
+    "text": "Updated the API documentation on 2024/11/02.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-05",
+    "category": "false_positive_past",
+    "text": "Yesterday we talked about the Q2 roadmap.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-06",
+    "category": "false_positive_past",
+    "text": "The meeting happened last Monday and went well.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-07",
+    "category": "false_positive_past",
+    "text": "She joined the company in May 2021.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-08",
+    "category": "false_positive_past",
+    "text": "Version 2.0 was released on 2025-12-01.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-09",
+    "category": "false_positive_past",
+    "text": "We met Sarah last Friday to review the slides.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-past-10",
+    "category": "false_positive_past",
+    "text": "Submitted the expense report on 2026-04-01.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-01",
+    "category": "false_positive_markdown",
+    "text": "created: 2026-05-14",
+    "docLines": [
+      "---",
+      "title: Weekly Note",
+      "created: 2026-05-14",
+      "---",
+      "Body text"
+    ],
+    "lineIndex": 2,
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-02",
+    "category": "false_positive_markdown",
+    "text": "from: 2026-05-14",
+    "docLines": [
+      "```magic-calendar",
+      "from: 2026-05-14",
+      "to: 2026-05-20",
+      "```"
+    ],
+    "lineIndex": 1,
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-03",
+    "category": "false_positive_markdown",
+    "text": "const meeting = 'Team meeting tomorrow at 14:00';",
+    "docLines": [
+      "```ts",
+      "const meeting = 'Team meeting tomorrow at 14:00';",
+      "```"
+    ],
+    "lineIndex": 1,
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-04",
+    "category": "false_positive_markdown",
+    "text": "`<magic> from:2026/05/12 to:2026/05/13`",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-05",
+    "category": "false_positive_markdown",
+    "text": "Run `deploy --date 2026-05-15 --time 14:00` on staging",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-06",
+    "category": "false_positive_markdown",
+    "text": "https://example.com/archive/2026/05/15/meeting-notes",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-07",
+    "category": "false_positive_markdown",
+    "text": "Created: 2026-05-14",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-08",
+    "category": "false_positive_markdown",
+    "text": "Last modified: 2026-05-14 10:30",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-09",
+    "category": "false_positive_markdown",
+    "text": "## 2026-05-14",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-md-10",
+    "category": "false_positive_markdown",
+    "text": "DO_NOT_SYNC team meeting tomorrow at 14:00",
+    "bannedPatterns": [
+      "DO_NOT_SYNC"
+    ],
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-01",
+    "category": "false_positive_non_event",
+    "text": "Just a regular paragraph with no dates or schedules at all.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-02",
+    "category": "false_positive_non_event",
+    "text": "The office is on the 1st-floor near room 204.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-03",
+    "category": "false_positive_non_event",
+    "text": "This is my 3rd attempt at fixing the CSS grid layout.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-04",
+    "category": "false_positive_non_event",
+    "text": "Please increase timeout to 500ms or 2s if slow.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-05",
+    "category": "false_positive_non_event",
+    "text": "Copyright 2026 MagicCalendar contributors.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-06",
+    "category": "false_positive_non_event",
+    "text": "Invoice #2026-05-14 total is $450.00",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-07",
+    "category": "false_positive_non_event",
+    "text": "Ratio is 10:30 or 1:3 depending on configuration.",
+    "shouldDetect": false
+  },
+  {
+    "id": "fp-non-08",
+    "category": "false_positive_non_event",
+    "text": "2026-05-15",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-nom-01",
+    "category": "nominal",
+    "text": "Sync with @marketing on Mon May 18 09:30-10:15",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "sync",
+      "marketing"
+    ],
+    "expectedStartDate": "2026-05-18",
+    "expectedStartHour": 9,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 10,
+    "expectedEndMinute": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-02",
+    "category": "nominal",
+    "text": "Don't forget to pay rent on June 1",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "pay rent"
+    ],
+    "expectedTitleExcludes": [
+      "don't forget"
+    ],
+    "expectedStartDate": "2026-06-01",
+    "expectedAllDay": true
+  },
+  {
+    "id": "stress-nom-03",
+    "category": "nominal",
+    "text": "1:1 with Sarah tomorrow at 3:30pm",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "1:1",
+      "sarah"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 15,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-04",
+    "category": "nominal",
+    "text": "Haircut at 5pm on Saturday",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "haircut"
+    ],
+    "expectedStartDate": "2026-05-16",
+    "expectedStartHour": 17,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-05",
+    "category": "nominal",
+    "text": "Car MOT inspection next Monday morning at 08:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "car mot inspection"
+    ],
+    "expectedStartDate": "2026-05-18",
+    "expectedStartHour": 8,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-06",
+    "category": "nominal",
+    "text": "Interview with Prof. Rossi on 2026-05-21 at 11:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "interview",
+      "prof. rossi"
+    ],
+    "expectedStartDate": "2026-05-21",
+    "expectedStartHour": 11,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-07",
+    "category": "nominal",
+    "text": "Parent-teacher conference on May 26 from 16:30 to 17:15",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "parent-teacher conference"
+    ],
+    "expectedStartDate": "2026-05-26",
+    "expectedStartHour": 16,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 17,
+    "expectedEndMinute": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-08",
+    "category": "nominal",
+    "text": "Piano recital on 2026-06-05 at 19:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "piano recital"
+    ],
+    "expectedStartDate": "2026-06-05",
+    "expectedStartHour": 19,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-09",
+    "category": "nominal",
+    "text": "Visa renewal appointment on 2026-05-29 09:00-10:00",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "visa renewal appointment"
+    ],
+    "expectedStartDate": "2026-05-29",
+    "expectedStartHour": 9,
+    "expectedEndHour": 10,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-nom-10",
+    "category": "nominal",
+    "text": "Gym session with Luca today 18:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "gym session",
+      "luca"
+    ],
+    "expectedStartDate": "2026-05-12",
+    "expectedStartHour": 18,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-tricky-01",
+    "category": "tricky",
+    "text": "1. Deploy v3.2 to production tomorrow at 07:00 #work",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "deploy v3.2 to production"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 7,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-tricky-02",
+    "category": "tricky",
+    "text": "- [ ] Call [[Clients/Acme Corp|Acme]] on 2026-05-15 at 14:00 regarding contract",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "call acme",
+      "regarding contract"
+    ],
+    "expectedTitleExcludes": [
+      "[[",
+      "Clients/"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 14,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-tricky-03",
+    "category": "tricky",
+    "text": "Yesterday I wrote the draft. Tomorrow at 15:00 we will review it with Anna.",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "review",
+      "anna"
+    ],
+    "expectedTitleExcludes": [
+      "wrote the draft"
+    ],
+    "expectedStartDate": "2026-05-13",
+    "expectedStartHour": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-tricky-04",
+    "category": "tricky",
+    "text": "Schedule: Design crit on Friday 10:00-11:00 (Room B)",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "design crit",
+      "room b"
+    ],
+    "expectedStartDate": "2026-05-15",
+    "expectedStartHour": 10,
+    "expectedEndHour": 11,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-tricky-05",
+    "category": "tricky",
+    "text": "Meet Mr. Smith & Ms. Chen next Thursday at 13:30",
+    "shouldDetect": true,
+    "expectedTitleIncludes": [
+      "mr. smith",
+      "ms. chen"
+    ],
+    "expectedStartDate": "2026-05-21",
+    "expectedStartHour": 13,
+    "expectedStartMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "stress-fp-01",
+    "category": "false_positive_past",
+    "text": "On 2026-05-01 we migrated the auth tokens to SecretStorage.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-02",
+    "category": "false_positive_past",
+    "text": "He attended the workshop last Tuesday.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-03",
+    "category": "false_positive_past",
+    "text": "Our flight landed yesterday at 22:15.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-04",
+    "category": "false_positive_past",
+    "text": "I called the dentist last week and left a voicemail.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-05",
+    "category": "false_positive_markdown",
+    "text": "| 2026-05-15 | Team Meeting | 14:00 |",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-06",
+    "category": "false_positive_markdown",
+    "text": "Due date: 2026-05-18",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-07",
+    "category": "false_positive_markdown",
+    "text": "Check the log at [2026-05-14](https://logs.internal/2026-05-14/error) when possible.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-08",
+    "category": "false_positive_non_event",
+    "text": "Wait 5min then retry the build.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-09",
+    "category": "false_positive_non_event",
+    "text": "The API responds in 120ms under normal load.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-10",
+    "category": "false_positive_non_event",
+    "text": "See RFC 5545 section 3.6.1 for VEVENT rules.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-11",
+    "category": "false_positive_non_event",
+    "text": "The aspect ratio is 16:9 on desktop monitors.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-12",
+    "category": "false_positive_non_event",
+    "text": "Total cost was $120.00 on Receipt #2026-05-12.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-13",
+    "category": "false_positive_non_event",
+    "text": "We should do this sometime soon, maybe next quarter.",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-14",
+    "category": "false_positive_markdown",
+    "text": "<!-- TODO: review 2026-05-20 at 14:00 -->",
+    "shouldDetect": false
+  },
+  {
+    "id": "stress-fp-15",
+    "category": "false_positive_past",
+    "text": "The server crashed at 03:15 yesterday morning.",
+    "shouldDetect": false
+  }
+]
