@@ -1,6 +1,6 @@
 {
 	"name": "magic-calendar",
-	"version": "1.1.9",
+	"version": "2.0.0",
 	"description": "AI-Powered Obsidian Plugin that uses Natural Language Processing to find calendar events in Markdown notes and synchronize them with your calendar.",
 	"main": "main.js",
 	"scripts": {
@@ -9,6 +9,7 @@
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"test:e2e": "npm run build && node scripts/e2e/run-obsidian-e2e.mjs",
+		"record:demos": "npm run build && node scripts/demo/record-demos.mjs",
 		"build": "npm run typecheck && node esbuild.config.mjs prod",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
 		"dev-pack": "npm run typecheck && node esbuild.config.mjs",

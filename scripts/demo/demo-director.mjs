@@ -1,10 +1,10 @@
 import fs from "fs";
 import path from "path";
-import {spawnSync} from "child_process";
 import {sleep} from "../e2e/obsidian-harness.mjs";
 import {DIRECTOR_OVERLAY_SCRIPT} from "./director-overlay.mjs";
+export {renderDemoGif} from "./gif-encoder.mjs";
 
-export const DEMO_VIEWPORT = {width: 1200, height: 760};
+export const DEMO_VIEWPORT = {width: 1280, height: 820};
 
 /**
  * High-framerate CDP screencast recorder + interactive mouse/keyboard director
@@ -19,10 +19,23 @@ export class DemoDirector {
 		this.frameHandler = null;
 		this.recordStartMs = 0;
 		this.cameraKeyframes = [];
+		this.captionEvents = [];
 	}
 
 	async init() {
 		await this.cdp.send("Page.enable");
+		// Resize the actual Electron BrowserWindow so it is never tiny or clipped on screen
+		await this.cdp.eval(`(() => {
+			try {
+				const {getCurrentWindow} = require("electron").remote || require("@electron/remote");
+				const win = getCurrentWindow();
+				win.setSize(${DEMO_VIEWPORT.width}, ${DEMO_VIEWPORT.height});
+				win.center();
+			} catch {
+				try { window.resizeTo(${DEMO_VIEWPORT.width}, ${DEMO_VIEWPORT.height}); } catch {}
+			}
+		})()`);
+		await sleep(250);
 		await this.cdp.send("Emulation.setDeviceMetricsOverride", {
 			width: DEMO_VIEWPORT.width,
 			height: DEMO_VIEWPORT.height,
@@ -36,8 +49,12 @@ export class DemoDirector {
 		await this.cdp.eval(DIRECTOR_OVERLAY_SCRIPT);
 	}
 
-	async setBadge(html) {
-		await this.cdp.eval(`window.__mcDirector?.setBadge(${JSON.stringify(html)})`);
+	async setBadge(text) {
+		if (!this.recording) return;
+		this.captionEvents.push({
+			t: (Date.now() - this.recordStartMs) / 1000,
+			text: String(text || "").replace(/<[^>]+>/g, ""),
+		});
 	}
 
 	async showCursor(x, y) {
@@ -76,14 +93,15 @@ export class DemoDirector {
 		this.clipDir = clipDir;
 		this.frames = [];
 		this.cameraKeyframes = [{t: 0, zoom: 1, cx: 0.5, cy: 0.5}];
+		this.captionEvents = [];
 		this.recordStartMs = Date.now();
 		this.recording = true;
 
 		this.frameHandler = async event => {
 			const msg = JSON.parse(String(event.data));
 			if (msg.method !== "Page.screencastFrame" || !this.recording) return;
-			const {data, sessionId, metadata} = msg.params;
-			const ts = metadata?.timestamp ? metadata.timestamp * 1000 : Date.now();
+			const {data, sessionId} = msg.params;
+			const ts = Date.now();
 			const idx = this.frames.length;
 			const filePath = path.join(this.clipDir, `frame_${String(idx).padStart(5, "0")}.png`);
 			fs.writeFileSync(filePath, Buffer.from(data, "base64"));
@@ -98,7 +116,7 @@ export class DemoDirector {
 
 		await this.cdp.send("Page.startScreencast", {
 			format: "png",
-			everyNthFrame: 1,
+			everyNthFrame: 2,
 		});
 		await sleep(160);
 	}
@@ -118,6 +136,7 @@ export class DemoDirector {
 		return {
 			frames: this.frames,
 			cameraKeyframes: this.cameraKeyframes,
+			captionEvents: this.captionEvents,
 			totalDurationSec: Math.max(1, (Date.now() - this.recordStartMs) / 1000),
 		};
 	}
@@ -135,7 +154,10 @@ export class DemoDirector {
 
 	async getRect(selector, index = 0) {
 		return this.cdp.eval(`(() => {
-			const els = [...document.querySelectorAll(${JSON.stringify(selector)})];
+			const els = [...document.querySelectorAll(${JSON.stringify(selector)})].filter(el => {
+				const r = el.getBoundingClientRect();
+				return r.width > 0 && r.height > 0;
+			});
 			const el = els[${index}];
 			if (!el) return null;
 			const r = el.getBoundingClientRect();
@@ -204,12 +226,7 @@ export class DemoDirector {
 		}
 	}
 
-	/**
-	 * Deterministic CodeMirror 6 editor typing: inserts one character at a time
-	 * directly at the end of the CodeMirror document via Obsidian's Editor API,
-	 * eliminating cursor-jump bugs from CDP Input.insertText during decoration rebuilds.
-	 */
-	async typeIntoEditor(text, {minDelayMs = 22, maxDelayMs = 42} = {}) {
+	async typeIntoEditor(text, {minDelayMs = 46, maxDelayMs = 74, newlinePauseMs = 680} = {}) {
 		for (const ch of text) {
 			await this.cdp.eval(`(() => {
 				const editor = window.app.workspace.activeEditor?.editor;
@@ -221,15 +238,11 @@ export class DemoDirector {
 				editor.setCursor({line: newLast, ch: editor.getLine(newLast).length});
 			})()`);
 			const jitter = minDelayMs + Math.floor(Math.random() * Math.max(1, maxDelayMs - minDelayMs));
-			await sleep(ch === "\n" ? 260 : ch === " " ? Math.round(jitter * 1.15) : jitter);
+			await sleep(ch === "\n" ? newlinePauseMs : ch === " " ? Math.round(jitter * 1.2) : jitter);
 		}
 	}
 
-	/**
-	 * Deterministic form input typing: appends one character at a time to a focused
-	 * HTMLInputElement and dispatches `input` so modal state stays 100% accurate.
-	 */
-	async typeIntoInput(selector, text, {minDelayMs = 20, maxDelayMs = 36, clearFirst = false} = {}) {
+	async typeIntoInput(selector, text, {minDelayMs = 42, maxDelayMs = 68, clearFirst = false} = {}) {
 		if (clearFirst) {
 			await this.cdp.eval(`(() => {
 				const el = document.querySelector(${JSON.stringify(selector)});
@@ -238,7 +251,7 @@ export class DemoDirector {
 				el.value = "";
 				el.dispatchEvent(new Event("input", {bubbles: true}));
 			})()`);
-			await sleep(100);
+			await sleep(160);
 		}
 		for (const ch of text) {
 			await this.cdp.eval(`(() => {
@@ -278,60 +291,4 @@ export class DemoDirector {
 		await sleep(90);
 		await this.typeText(text, opts);
 	}
-}
-
-/**
- * Assemble timestamped PNG screencast frames into a crisp, smooth, studio-framed
- * animated GIF (plus optional MP4) using Python/Pillow smooth camera easing +
- * ffmpeg high-quality palettegen/paletteuse + gifsicle lossy compression.
- */
-export function renderDemoGif({frames, cameraKeyframes, outGifPath, outWidth = 960, fps = 24, crop = null}) {
-	if (!frames || frames.length < 2) {
-		throw new Error(`Not enough frames to render ${outGifPath} (${frames?.length ?? 0})`);
-	}
-
-	const workDir = path.dirname(frames[0].filePath);
-	const manifestPath = path.join(workDir, "render_manifest.json");
-	const renderedDir = path.join(workDir, "rendered");
-	fs.mkdirSync(renderedDir, {recursive: true});
-
-	fs.writeFileSync(
-		manifestPath,
-		JSON.stringify({frames, cameraKeyframes, outWidth, fps, crop, renderedDir})
-	);
-
-	// Use Python + Pillow for exact timestamp resampling, smooth cubic camera zoom/pan,
-	// and a clean macOS-style subtle frame border with rounded corners.
-	const pyScript = path.resolve("scripts/demo/compose_frames.py");
-	const pyRes = spawnSync("python3", [pyScript, manifestPath], {stdio: "inherit"});
-	if (pyRes.status !== 0) {
-		throw new Error(`compose_frames.py failed with code ${pyRes.status}`);
-	}
-
-	const palettePath = path.join(workDir, "palette.png");
-	const rawGifPath = path.join(workDir, "raw.gif");
-	const pattern = path.join(renderedDir, "out_%05d.png");
-
-	const pal = spawnSync(
-		"ffmpeg",
-		["-y", "-framerate", String(fps), "-i", pattern, "-vf", "palettegen=max_colors=256:stats_mode=diff", palettePath],
-		{stdio: "pipe"}
-	);
-	if (pal.status !== 0) throw new Error(`ffmpeg palettegen failed: ${pal.stderr.toString()}`);
-
-	const enc = spawnSync(
-		"ffmpeg",
-		[
-			"-y", "-framerate", String(fps), "-i", pattern, "-i", palettePath,
-			"-lavfi", "paletteuse=dither=sierra2_4a:diff_mode=rectangle", "-loop", "0", rawGifPath,
-		],
-		{stdio: "pipe"}
-	);
-	if (enc.status !== 0) throw new Error(`ffmpeg paletteuse failed: ${enc.stderr.toString()}`);
-
-	fs.mkdirSync(path.dirname(outGifPath), {recursive: true});
-	const opt = spawnSync("gifsicle", ["-O3", "--lossy=28", rawGifPath, "-o", outGifPath], {stdio: "pipe"});
-	if (opt.status !== 0) fs.copyFileSync(rawGifPath, outGifPath);
-
-	return {outGifPath, sizeMB: +(fs.statSync(outGifPath).size / (1024 * 1024)).toFixed(2)};
 }

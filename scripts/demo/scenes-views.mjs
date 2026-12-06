@@ -6,48 +6,67 @@ export async function recordInlineCalendarScene(cdp, director) {
 	await openNoteInMode(cdp, "Schedule Dashboard.md", "preview");
 	await director.injectOverlay();
 
+	// Give the embedded calendar generous horizontal room so all 3 day columns + toolbar breathe cleanly
+	await cdp.eval(`(() => {
+		const preview = document.querySelector(".markdown-preview-view");
+		if (preview) {
+			preview.style.setProperty("--file-line-width", "1040px");
+			preview.scrollTop = 0;
+		}
+	})()`);
 	await waitFor(
-		() => director.getRect('.mc-calendar-view[data-view-mode="agenda"] .mc-agenda-item'),
+		() => director.getRect('.markdown-preview-view .mc-calendar-view[data-view-mode="agenda"] .mc-agenda-item'),
 		"Agenda events"
 	);
-	await director.showCursor(760, 220);
+	await director.showCursor(860, 210);
 
 	await director.startRecording("inline");
-	await director.setBadge("Embed live calendars with <strong>Agenda</strong>, <strong>Vertical</strong>, and <strong>Timeline</strong> views");
-	await sleep(850);
+	await director.setBadge("Embed live calendars — Agenda, Vertical, and Timeline views");
+	await sleep(1400);
 
-	await director.clickSelector('.mc-view-btn[data-mode="vertical"]', {durationMs: 600, pauseAfterMs: 450});
+	await director.clickSelector('.markdown-preview-view .mc-view-btn[data-mode="vertical"]', {
+		durationMs: 700,
+		pauseAfterMs: 650,
+	});
 	await waitFor(
-		() => director.getRect('.mc-calendar-view[data-view-mode="vertical"] .mc-event-block'),
+		() => director.getRect('.markdown-preview-view .mc-calendar-view[data-view-mode="vertical"] .mc-event-block'),
 		"Vertical blocks"
 	);
-	await sleep(600);
+	await sleep(1000);
 
-	await director.setBadge("Adjust slot density with <strong>zoom controls</strong>");
-	await director.clickSelector('.mc-zoom-btn[data-zoom="in"]', {durationMs: 520, pauseAfterMs: 650});
+	await director.setBadge("Adjust slot density with zoom controls");
+	await director.clickSelector('.markdown-preview-view .mc-zoom-btn[data-zoom="in"]', {
+		durationMs: 600,
+		pauseAfterMs: 950,
+	});
 
-	director.cameraMove(1.10, 0.52, 0.56, 0.7);
-	await sleep(500);
+	// Keep zoom at 1.0x so the entire vertical grid & toolbar remain 100% uncropped!
+	await director.setBadge("Drag & drop any block to reschedule directly on your calendar");
 
-	await director.setBadge("<strong>Drag &amp; drop</strong> any block to reschedule on your calendar");
+	const blockSel = '.markdown-preview-view .mc-event-block[data-event-uuid="demo-3"]';
+	const slotSel = '.markdown-preview-view .mc-vertical-day-col[data-date="2026-05-14"] .mc-vertical-slot[data-slot-minute="780"]';
+	// Ensure both source block and target slot are scrolled inside the visible viewport
+	await cdp.eval(`(() => {
+		const el = document.querySelector(${JSON.stringify(blockSel)});
+		if (el) el.scrollIntoView({behavior: "instant", block: "center"});
+	})()`);
+	await sleep(180);
 
-	const blockRect = await director.getRect('.mc-event-block[data-event-uuid="demo-3"]');
-	const targetSlotRect = await director.getRect(
-		'.mc-vertical-day-col[data-date="2026-05-14"] .mc-vertical-slot[data-slot-minute="660"]'
-	);
+	const blockRect = await director.getRect(blockSel);
+	const targetSlotRect = await director.getRect(slotSel);
 
 	if (blockRect && targetSlotRect) {
-		await director.moveTo(blockRect.cx, blockRect.cy, 560);
-		await sleep(220);
+		await director.moveTo(blockRect.cx, blockRect.cy, 680);
+		await sleep(360);
 
 		await cdp.eval(`(() => {
-			const b = document.querySelector('.mc-event-block[data-event-uuid="demo-3"]');
+			const b = document.querySelector(${JSON.stringify(blockSel)});
 			if (b) b.style.opacity = "0.35";
-			window.__mcDirector.pressVisual(90);
-			window.__mcDirector.showDragGhost("Sprint Planning · 11:00 – 12:30", ${Math.round(blockRect.left)}, ${Math.round(blockRect.top)}, ${Math.round(blockRect.width)});
+			window.__mcDirector.pressVisual(110);
+			window.__mcDirector.showDragGhost("Sprint Planning · 13:00 – 14:30", ${Math.round(blockRect.left)}, ${Math.round(blockRect.top)}, ${Math.round(blockRect.width)});
 		})()`);
 
-		const steps = 26;
+		const steps = 30;
 		const sx = blockRect.cx;
 		const sy = blockRect.cy;
 		const ex = targetSlotRect.cx;
@@ -59,23 +78,23 @@ export async function recordInlineCalendarScene(cdp, director) {
 			const raw = i / steps;
 			const e = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
 			const cx = sx + (ex - sx) * e;
-			const cy = sy + (ey - sy) * e - Math.sin(e * Math.PI) * 26;
+			const cy = sy + (ey - sy) * e - Math.sin(e * Math.PI) * 28;
 			await cdp.eval(`(() => {
 				window.__mcDirector.showCursor(${Math.round(cx)}, ${Math.round(cy)});
 				window.__mcDirector.moveDragGhost(${Math.round(cx + offX)}, ${Math.round(cy + offY)});
-				if (${i} >= ${steps - 4}) {
-					const s = document.querySelector('.mc-vertical-day-col[data-date="2026-05-14"] .mc-vertical-slot[data-slot-minute="660"]');
+				if (${i} >= ${steps - 5}) {
+					const s = document.querySelector(${JSON.stringify(slotSel)});
 					if (s) s.classList.add("is-drop-target");
 				}
 			})()`);
-			await sleep(24);
+			await sleep(28);
 		}
-		await sleep(160);
+		await sleep(260);
 
 		await cdp.eval(`(() => {
 			window.__mcDirector.hideDragGhost();
-			const block = document.querySelector('.mc-event-block[data-event-uuid="demo-3"]');
-			const targetSlot = document.querySelector('.mc-vertical-day-col[data-date="2026-05-14"] .mc-vertical-slot[data-slot-minute="660"]');
+			const block = document.querySelector(${JSON.stringify(blockSel)});
+			const targetSlot = document.querySelector(${JSON.stringify(slotSel)});
 			if (block) block.style.opacity = "";
 			const dt = new DataTransfer();
 			block.dispatchEvent(new DragEvent("dragstart", {bubbles: true, dataTransfer: dt}));
@@ -83,20 +102,25 @@ export async function recordInlineCalendarScene(cdp, director) {
 			targetSlot.dispatchEvent(new DragEvent("drop", {bubbles: true, cancelable: true, dataTransfer: dt}));
 			block.dispatchEvent(new DragEvent("dragend", {bubbles: true, dataTransfer: dt}));
 		})()`);
-		await cdp.eval(`window.__mcDirector.pressVisual(80)`);
-		await sleep(950);
+		await cdp.eval(`window.__mcDirector.pressVisual(90)`);
+		await sleep(1300);
 	}
 
-	director.cameraMove(1.0, 0.5, 0.5, 0.65);
-	await sleep(550);
-
-	await director.setBadge("Switch anytime to compact <strong>Timeline</strong> view");
-	await director.clickSelector('.mc-view-btn[data-mode="timeline"]', {durationMs: 560, pauseAfterMs: 650});
+	await director.setBadge("Switch anytime to compact Timeline view");
+	await cdp.eval(`(() => {
+		const preview = document.querySelector(".markdown-preview-view");
+		if (preview) preview.scrollTop = 0;
+	})()`);
+	await sleep(220);
+	await director.clickSelector('.markdown-preview-view .mc-view-btn[data-mode="timeline"]', {
+		durationMs: 650,
+		pauseAfterMs: 850,
+	});
 	await waitFor(
-		() => director.getRect('.mc-calendar-view[data-view-mode="timeline"] .mc-timeline-event'),
+		() => director.getRect('.markdown-preview-view .mc-calendar-view[data-view-mode="timeline"] .mc-timeline-event-pill'),
 		"Timeline pills"
 	);
-	await sleep(1100);
+	await sleep(1700);
 
 	const rec = await director.stopRecording();
 	await director.setBadge("");
@@ -108,52 +132,89 @@ export async function recordSettingsScene(cdp, director) {
 	await openNoteInMode(cdp, "Filtering Demo.md", "source");
 	await director.injectOverlay();
 
+	// Render the real MagicCalendar AppSetting tab inside a native centered Obsidian Modal
+	// in the main window (Obsidian 1.15 opens Settings in a separate Electron popout window).
 	await cdp.eval(`(() => {
-		window.app.setting.open();
-		window.app.setting.openTabById("magic-calendar");
+		const plugin = window.app.plugins.plugins["magic-calendar"];
+		const modal = new plugin._statusModal.constructor.prototype.__proto__.constructor(window.app);
+		modal.modalEl.style.width = "760px";
+		modal.modalEl.style.maxWidth = "90vw";
+		modal.modalEl.style.maxHeight = "82vh";
+		modal.titleEl.setText("MagicCalendar — Settings");
+		const origContainer = plugin._appSetting.containerEl;
+		plugin._appSetting.containerEl = modal.contentEl;
+		plugin._appSetting.display();
+		window.__mcDemoSettingsModal = {
+			modal,
+			restore: () => {
+				plugin._appSetting.containerEl = origContainer;
+			},
+		};
+		modal.open();
 	})()`);
-	await waitFor(() => director.getRect(".mc-settings-tab .mc-pattern-input"), "Settings tab");
+
+	const inputSel = '.mc-settings-tab input[placeholder="Banned pattern"]';
+	const addBtnSel = '.mc-settings-tab button[aria-label="Add banned pattern"]';
+	await waitFor(() => director.getRect(inputSel), "Banned pattern input in Settings");
 	await sleep(300);
 
 	await cdp.eval(`(() => {
-		const tab = document.querySelector(".mc-settings-tab");
-		const input = tab?.querySelector(".mc-pattern-input");
-		if (input) input.scrollIntoView({behavior: "instant", block: "center"});
+		const el = document.querySelector(${JSON.stringify(inputSel)});
+		if (el) el.scrollIntoView({behavior: "instant", block: "center"});
 	})()`);
-	await sleep(250);
+	await sleep(300);
 	await director.showCursor(520, 260);
 
 	await director.startRecording("settings");
-	await director.setBadge("Fine-tune <strong>sensitivity</strong>, <strong>custom delimiters</strong>, and <strong>banned patterns</strong>");
-	await sleep(600);
+	await director.setBadge("Fine-tune sensitivity, custom delimiters, and banned patterns");
+	await sleep(1050);
 
-	director.cameraMove(1.12, 0.54, 0.56, 0.75);
-	await sleep(550);
+	director.cameraMove(1.06, 0.52, 0.52, 0.75);
+	await sleep(500);
 
-	await director.clickSelector(".mc-pattern-input", {durationMs: 520, pauseAfterMs: 140});
-	await director.typeIntoInput(".mc-pattern-input", "weekly standup", {minDelayMs: 32, maxDelayMs: 56, clearFirst: true});
-	await sleep(220);
+	await director.clickSelector(inputSel, {durationMs: 620, pauseAfterMs: 240});
+	await director.typeIntoInput(inputSel, "weekly standup", {minDelayMs: 52, maxDelayMs: 82, clearFirst: true});
+	await sleep(380);
 
-	await director.clickSelector(".mc-pattern-add-btn", {durationMs: 420, pauseAfterMs: 550});
+	await director.clickSelector(addBtnSel, {durationMs: 480, pauseAfterMs: 800});
 	await waitFor(() => director.getRect(".mc-pattern-chip"), "Banned pattern chip");
 
-	await director.clickSelector(".mc-pattern-input", {durationMs: 360, pauseAfterMs: 100});
-	await director.typeIntoInput(".mc-pattern-input", "lunch break", {minDelayMs: 30, maxDelayMs: 50, clearFirst: true});
-	await sleep(180);
-	await director.clickSelector(".mc-pattern-add-btn", {durationMs: 340, pauseAfterMs: 550});
+	await director.clickSelector(inputSel, {durationMs: 440, pauseAfterMs: 180});
+	await director.typeIntoInput(inputSel, "lunch break", {minDelayMs: 50, maxDelayMs: 78, clearFirst: true});
+	await sleep(340);
+	await director.clickSelector(addBtnSel, {durationMs: 440, pauseAfterMs: 900});
 
-	await director.setBadge("<strong>Banned patterns</strong> are suppressed immediately in your notes");
-	await director.clickSelector(".modal-close-button", {durationMs: 480, pauseAfterMs: 450});
+	await director.setBadge("Banned patterns are suppressed immediately in your notes");
+	const closeRect = await director.getRect(".modal-close-button");
+	if (closeRect) {
+		await director.clickSelector(".modal-close-button", {durationMs: 580, pauseAfterMs: 650});
+	} else {
+		await cdp.eval(`window.__mcDemoSettingsModal?.modal?.close?.()`);
+		await sleep(600);
+	}
+	await cdp.eval(`(() => {
+		window.__mcDemoSettingsModal?.restore?.();
+		delete window.__mcDemoSettingsModal;
+		// Force CodeMirror editor to refresh NLP decorations with updated banned patterns
+		const cm = document.querySelector(".cm-content");
+		if (cm) cm.focus();
+		const editor = window.app.workspace.activeEditor?.editor;
+		if (editor) {
+			editor.setCursor({line: 0, ch: 0});
+			editor.setCursor({line: editor.lastLine(), ch: 0});
+		}
+	})()`);
 
-	director.cameraMove(1.0, 0.5, 0.42, 0.65);
-	await sleep(650);
+	director.cameraMove(1.0, 0.5, 0.44, 0.75);
+	await sleep(850);
 
 	const remainingAnchor = await director.getRect(".mc-nlp-anchor");
 	if (remainingAnchor) {
-		await director.moveTo(remainingAnchor.cx, remainingAnchor.cy, 620);
-		await sleep(950);
+		await director.moveTo(remainingAnchor.cx, remainingAnchor.cy, 720);
+		await cdp.eval(`document.querySelector(".mc-nlp-anchor")?.focus()`);
+		await sleep(1500);
 	} else {
-		await sleep(800);
+		await sleep(1100);
 	}
 
 	const rec = await director.stopRecording();

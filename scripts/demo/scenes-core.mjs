@@ -49,7 +49,7 @@ export function createDemoNotes(vaultDir) {
 			"from: 2026-05-12",
 			"to: 2026-05-14",
 			"view: agenda",
-			"hours: 8-18",
+			"hours: 9-17",
 			"```",
 			"",
 		].join("\n")
@@ -81,6 +81,7 @@ export async function closeAllModals(cdp) {
 }
 
 export async function prepareObsidianStage(cdp) {
+	// Ensure Obsidian readableLineLength is disabled for dashboard notes (wider calendar canvas)
 	await cdp.eval(`(() => {
 		if (window.activeWindow && window.activeWindow !== window) {
 			try { window.activeWindow.close(); } catch {}
@@ -116,41 +117,42 @@ export async function recordConnectScene(cdp, director, caldavUrl, username, pas
 	await director.showCursor(ribbonRect ? ribbonRect.cx + 220 : 280, ribbonRect ? ribbonRect.cy + 140 : 240);
 
 	await director.startRecording("connect");
-	await director.setBadge("Connect <strong>iCloud</strong>, <strong>Google</strong>, or <strong>CalDAV</strong>");
-	await sleep(450);
+	await director.setBadge("Connect iCloud, Google, or any CalDAV server");
+	await sleep(750);
 
 	if (ribbonRect) {
 		await director.clickSelector('.side-dock-ribbon-action[aria-label*="MagicCalendar"]', {
-			durationMs: 650,
-			pauseAfterMs: 420,
+			durationMs: 750,
+			pauseAfterMs: 650,
 		});
 	} else {
 		await cdp.eval(`window.app.commands.executeCommandById("magic-calendar:open-status-modal")`);
-		await sleep(420);
+		await sleep(650);
 	}
 	await waitFor(() => director.getRect(".mc-provider-row"), "provider list");
 
-	// Gentle framing zoom that keeps the bottom badge comfortably visible
-	director.cameraMove(1.12, 0.5, 0.56, 0.75);
-	await sleep(600);
+	director.cameraMove(1.08, 0.5, 0.5, 0.85);
+	await sleep(800);
 
-	await director.moveToSelector('.mc-provider-row[data-provider="apple"]', {durationMs: 460});
-	await sleep(360);
-	await director.moveToSelector('.mc-provider-row[data-provider="google"]', {durationMs: 360});
-	await sleep(360);
-	await director.clickSelector('.mc-provider-row[data-provider="caldav"]', {durationMs: 380, pauseAfterMs: 380});
+	await director.moveToSelector('.mc-provider-row[data-provider="apple"]', {durationMs: 560});
+	await sleep(550);
+	await director.moveToSelector('.mc-provider-row[data-provider="google"]', {durationMs: 460});
+	await sleep(550);
+	await director.clickSelector('.mc-provider-row[data-provider="caldav"]', {durationMs: 480, pauseAfterMs: 600});
 	await waitFor(() => director.getRect("#mc-caldav-url"), "CalDAV form");
 
 	await director.setBadge("Credentials stored locally in <strong>Obsidian SecretStorage</strong>");
-	await director.clickSelector("#mc-caldav-url", {durationMs: 400, pauseAfterMs: 120});
-	await director.typeIntoInput("#mc-caldav-url", "https://caldav.fastmail.com", {minDelayMs: 22, maxDelayMs: 36, clearFirst: true});
-
-	await director.clickSelector("#mc-caldav-user", {durationMs: 340, pauseAfterMs: 120});
-	await director.typeIntoInput("#mc-caldav-user", username, {minDelayMs: 26, maxDelayMs: 45, clearFirst: true});
-
-	await director.clickSelector("#mc-caldav-pass", {durationMs: 340, pauseAfterMs: 120});
-	await director.typeIntoInput("#mc-caldav-pass", password, {minDelayMs: 24, maxDelayMs: 42, clearFirst: true});
+	await director.clickSelector("#mc-caldav-url", {durationMs: 480, pauseAfterMs: 180});
+	await director.typeIntoInput("#mc-caldav-url", "https://caldav.fastmail.com", {minDelayMs: 40, maxDelayMs: 62, clearFirst: true});
 	await sleep(220);
+
+	await director.clickSelector("#mc-caldav-user", {durationMs: 420, pauseAfterMs: 180});
+	await director.typeIntoInput("#mc-caldav-user", username, {minDelayMs: 48, maxDelayMs: 72, clearFirst: true});
+	await sleep(220);
+
+	await director.clickSelector("#mc-caldav-pass", {durationMs: 420, pauseAfterMs: 180});
+	await director.typeIntoInput("#mc-caldav-pass", password, {minDelayMs: 42, maxDelayMs: 65, clearFirst: true});
+	await sleep(450);
 
 	// Route the friendly Fastmail demo URL to the local mock CalDAV server invisibly so real auth succeeds
 	await cdp.eval(`(() => {
@@ -166,13 +168,13 @@ export async function recordConnectScene(cdp, director, caldavUrl, username, pas
 		};
 	})()`);
 
-	await director.clickSelector('.mc-modal-actions button[type="submit"]', {durationMs: 420, pauseAfterMs: 300});
+	await director.clickSelector('.mc-modal-actions button[type="submit"]', {durationMs: 520, pauseAfterMs: 400});
 	await waitFor(() => director.getRect(".mc-status-pill.is-connected"), "Connected state");
 	await director.setBadge("<strong>Connected</strong> · Calendars discovered automatically");
-	await sleep(1250);
+	await sleep(1800);
 
-	director.cameraMove(1.0, 0.5, 0.5, 0.65);
-	await sleep(750);
+	director.cameraMove(1.0, 0.5, 0.5, 0.75);
+	await sleep(900);
 
 	const rec = await director.stopRecording();
 	await director.setBadge("");
@@ -194,48 +196,71 @@ export async function recordNlpSyncScene(cdp, director) {
 			editor.setCursor({line: lastLine, ch: editor.getLine(lastLine).length});
 		}
 	})()`);
+	// Also close any leftover Obsidian Notices from prior interactions before recording
+	await cdp.eval(`document.querySelectorAll(".notice-container .notice").forEach(n => n.remove())`);
 	await sleep(250);
-	await director.showCursor(760, 320);
+	await director.showCursor(780, 340);
 
 	await director.startRecording("nlp");
-	await director.setBadge("Write naturally — <strong>titles</strong> &amp; <strong>dates</strong> highlight automatically");
-	await sleep(400);
+	await director.setBadge("Write naturally — titles & dates highlight as you type");
+	await sleep(750);
 
-	director.cameraMove(1.14, 0.48, 0.46, 0.85);
+	director.cameraMove(1.08, 0.44, 0.32, 0.9);
+	await sleep(300);
 
-	await director.typeIntoEditor("I have a roadmap kickoff on 2026-05-12 from 16:00 to 17:00.\n", {minDelayMs: 24, maxDelayMs: 42});
-	await sleep(600);
-	await director.typeIntoEditor("- [ ] Dentist appointment with Dr. Priya on 2026-05-13 at 16:30\n", {minDelayMs: 22, maxDelayMs: 38});
-	await sleep(550);
-	await director.typeIntoEditor("We shipped the legacy build on 2024-01-10.\n", {minDelayMs: 20, maxDelayMs: 36});
-	await sleep(650);
+	// Line 1: natural sentence — pause generously after line finishes so the viewer clearly sees the highlight appear
+	await director.typeIntoEditor("I have a roadmap kickoff on 2026-05-12 from 16:00 to 17:00.\n", {
+		minDelayMs: 42,
+		maxDelayMs: 68,
+		newlinePauseMs: 1100,
+	});
+	// Line 2: task item with person + date + time
+	await director.typeIntoEditor("- [ ] Dentist appointment with Dr. Priya on 2026-05-13 at 16:30\n", {
+		minDelayMs: 40,
+		maxDelayMs: 64,
+		newlinePauseMs: 1100,
+	});
+	// Line 3: past-tense historical note — deliberately NOT highlighted (zero false positives)
+	await director.setBadge("Past events & completed tasks are automatically ignored");
+	await director.typeIntoEditor("We shipped the legacy build on 2024-01-10.\n", {
+		minDelayMs: 38,
+		maxDelayMs: 60,
+		newlinePauseMs: 1200,
+	});
 
 	await waitFor(() => director.getRect(".mc-nlp-anchor"), "NLP highlight anchor");
 
-	await director.setBadge("Hover any highlighted title to <strong>edit</strong> &amp; <strong>sync in one click</strong>");
-	await director.moveToSelector(".mc-nlp-anchor", {index: 0, durationMs: 650});
+	// Move cursor onto the first highlighted event title -> opens popover cleanly
+	await director.setBadge("Hover a highlighted title to edit & sync in one click");
+	await director.moveToSelector(".mc-nlp-anchor", {index: 0, durationMs: 720});
 	await cdp.eval(`document.querySelector(".mc-nlp-anchor")?.focus()`);
 	await waitFor(
 		() => cdp.eval(`getComputedStyle(document.querySelector(".mc-nlp-popover")).visibility === "visible"`),
 		"NLP popover visible"
 	);
-	await sleep(500);
+	await sleep(1000);
 
-	// Click inside title input (focus-within keeps the popover open reliably while typing)
-	await director.clickSelector(".mc-nlp-title-input", {index: 0, durationMs: 420, pauseAfterMs: 180});
-	await director.typeIntoInput(".mc-nlp-title-input", "Q2 Roadmap Kickoff", {minDelayMs: 30, maxDelayMs: 52, clearFirst: true});
-	await sleep(360);
+	// Click title input, edit slowly & legibly, pause so viewer reads the updated title
+	await director.clickSelector(".mc-nlp-title-input", {index: 0, durationMs: 480, pauseAfterMs: 260});
+	await director.typeIntoInput(".mc-nlp-title-input", "Q2 Roadmap Kickoff", {
+		minDelayMs: 48,
+		maxDelayMs: 74,
+		clearFirst: true,
+	});
+	await sleep(650);
 
-	await director.clickSelector(".mc-nlp-btn.is-primary", {index: 0, durationMs: 440, pauseAfterMs: 550});
-	await director.setBadge("<strong>Synced to calendar</strong> — remaining events stay ready");
-	await sleep(750);
+	// Click Sync button
+	await director.clickSelector(".mc-nlp-btn.is-primary", {index: 0, durationMs: 500, pauseAfterMs: 850});
+	await director.setBadge("Synced to calendar — remaining events stay ready");
+	await sleep(1000);
 
-	await director.moveToSelector(".mc-nlp-anchor", {index: 0, durationMs: 580});
+	// Hover the second event briefly so viewer sees its popover too
+	await director.moveToSelector(".mc-nlp-anchor", {index: 0, durationMs: 640});
 	await cdp.eval(`document.querySelector(".mc-nlp-anchor")?.focus()`);
-	await sleep(750);
+	await sleep(1200);
 
-	director.cameraMove(1.0, 0.5, 0.5, 0.65);
-	await sleep(750);
+	director.cameraMove(1.0, 0.5, 0.5, 0.7);
+	await sleep(800);
 
 	const rec = await director.stopRecording();
 	await director.setBadge("");

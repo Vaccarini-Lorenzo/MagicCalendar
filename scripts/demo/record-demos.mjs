@@ -43,7 +43,11 @@ async function main() {
 	const workspace = createIsolatedVaultWorkspace();
 	createDemoNotes(workspace.vaultDir);
 
-	// Ensure default Obsidian dark theme with crisp readable line length
+	// Clear readableLineLength so notes and embedded calendars fill the full window cleanly
+	fs.writeFileSync(
+		path.join(workspace.vaultDir, ".obsidian", "app.json"),
+		JSON.stringify({readableLineLength: false})
+	);
 	fs.writeFileSync(
 		path.join(workspace.vaultDir, ".obsidian", "appearance.json"),
 		JSON.stringify({theme: "obsidian", baseFontSize: 16, accentColor: "#7c6df2"})
@@ -69,8 +73,8 @@ async function main() {
 				renderDemoGif({
 					...rec,
 					outGifPath: path.join(outDir, "ConnectCalendarDemo.gif"),
-					outWidth: 960,
-					fps: 22,
+					outWidth: 1080,
+					fps: 20,
 				})
 			);
 		} else {
@@ -78,14 +82,21 @@ async function main() {
 			await session.cdp.eval(`(async () => {
 				const plugin = window.app.plugins.plugins["magic-calendar"];
 				if (!plugin) return;
-				await plugin.selectProviderCallback("CalDAV");
+				await plugin.selectProviderCallback(3);
 				const creds = new Map([
 					["caldavServerUrl", ${JSON.stringify(caldav.url)}],
 					["caldavUsername", ${JSON.stringify(username)}],
 					["caldavPassword", ${JSON.stringify(password)}],
 				]);
-				await plugin.submitCredentialsCallback(creds);
+				const res = await plugin.submitCredentialsCallback(creds);
+				if (!res.ok) throw new Error("Pre-auth failed: " + res.error);
 			})()`);
+			// Wait for calendars to finish preloading & auto-selecting default calendar
+			const {waitFor} = await import("../e2e/obsidian-harness.mjs");
+			await waitFor(
+				() => session.cdp.eval(`window.app.plugins.plugins["magic-calendar"]?._appSetting?.calendars?.length > 0`),
+				"Pre-auth calendars loaded"
+			);
 		}
 
 		if (selected.includes("nlp")) {
@@ -95,8 +106,8 @@ async function main() {
 				renderDemoGif({
 					...rec,
 					outGifPath: path.join(outDir, "MagicCalendarNLPDemo.gif"),
-					outWidth: 960,
-					fps: 22,
+					outWidth: 1080,
+					fps: 20,
 				})
 			);
 		}
@@ -110,8 +121,8 @@ async function main() {
 				renderDemoGif({
 					...rec,
 					outGifPath: path.join(outDir, "InlineEventViewDemo.gif"),
-					outWidth: 960,
-					fps: 22,
+					outWidth: 1080,
+					fps: 20,
 				})
 			);
 		}
@@ -123,8 +134,8 @@ async function main() {
 				renderDemoGif({
 					...rec,
 					outGifPath: path.join(outDir, "MagicCalendarNLPBanDemo.gif"),
-					outWidth: 960,
-					fps: 22,
+					outWidth: 1080,
+					fps: 20,
 				})
 			);
 		}

@@ -119,6 +119,20 @@ export const DIRECTOR_OVERLAY_SCRIPT = `(() => {
 	badge.id = "mc-director-badge";
 	document.body.appendChild(badge);
 
+	// Keep a steady ~20fps compositor heartbeat alive so Page.screencastFrame emits
+	// regular frames even while the page is visually idle (e.g., during pauses).
+	let heartbeatRaf = null;
+	const heartbeatEl = document.createElement("div");
+	heartbeatEl.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;pointer-events:none;z-index:1;";
+	document.body.appendChild(heartbeatEl);
+	let tick = 0;
+	const runHeartbeat = () => {
+		tick = (tick + 1) % 60;
+		heartbeatEl.style.opacity = String(0.01 + (tick % 2) * 0.005);
+		heartbeatRaf = requestAnimationFrame(runHeartbeat);
+	};
+	heartbeatRaf = requestAnimationFrame(runHeartbeat);
+
 	let x = 640;
 	let y = 360;
 	let cursorVisible = false;
