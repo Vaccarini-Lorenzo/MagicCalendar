@@ -10,8 +10,6 @@ export interface CloudController {
 
 	getEvents(missedDateRange: DateRange): Promise<CloudEvent[]>;
 
-	injectPath(pluginPath: string);
-
 	injectSettings?(settings: SettingInterface);
 
 	tryAuthentication(auth: Map<string,string>): Promise<CloudStatus>;

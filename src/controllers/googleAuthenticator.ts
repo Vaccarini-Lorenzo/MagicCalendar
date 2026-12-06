@@ -49,10 +49,9 @@ export class GoogleAuthenticator {
 	}
 
 	async authenticate(): Promise<GoogleOAuthCredentials> {
-		let credentials = Misc.credentials;
-		while (!credentials) {
-			await Misc.sleep(200);
-			credentials = Misc.credentials;
+		const credentials = Misc.credentials;
+		if (!credentials) {
+			throw new Error("Google OAuth credentials are not configured.");
 		}
 
 		const clientId = credentials.client_id;

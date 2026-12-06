@@ -1,17 +1,17 @@
 # Privacy Policy
 
-Last Updated: 2023/09/05
+Thank you for using MagicCalendar. This Privacy Policy explains how MagicCalendar handles your data.
 
-Thank you for visiting iCalObsidianSync ("we," "our," or "us"). This Privacy Policy is intended to inform you about our data handling practices, including what data we collect and how we use it.
+## No Telemetry or Developer Data Collection
 
-# No Data Storage
+MagicCalendar does not collect, transmit, or store any personal information, usage telemetry, or analytics on any developer-owned servers.
 
-We want to make it clear that we do not collect, store, or process any personal information or data about you when you use the iCalObsidianSync plugin. This includes, but is not limited to, your name, email address, phone number, location data, or any other personally identifiable information.
+## Local Storage and Third-Party Calendar Providers
 
-# Information We Don't Collect
+- Settings and processed event references are stored locally inside your Obsidian vault.
+- Calendar credentials and OAuth tokens are stored locally using Obsidian's built-in `SecretStorage` API.
+- Network requests are sent exclusively to the calendar provider you explicitly configure and authenticate with (such as Google Calendar or Apple iCloud / CalDAV).
 
-We want to reiterate that we do not use cookies, tracking technologies, or any other means to collect data about your online activities, such as your IP address, browsing history, or device information.
+## Contact
 
-# Contact Us
-
-If you have any questions or concerns about our privacy practices, please contact us at lorenzomaria.vaccarini@mail.polimi.it.
+If you have questions or concerns, please open an issue on the [MagicCalendar GitHub repository](https://github.com/Vaccarini-Lorenzo/MagicCalendar/issues).

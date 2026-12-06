@@ -1,95 +1,129 @@
-import crypto from "crypto";
-import {SettingInterface} from "../plugin/appSetting";
 import {CalendarProvider} from "../model/cloudCalendar/calendarProvider";
+import {logger} from "../misc/logger";
 
-class SafeController {
-	_pluginPath: string;
-	_path: string;
-	settings: SettingInterface;
-	_credentialsMap: Map<string, string>;
-	_key: Buffer;
-	_iv: Buffer;
-	_algorithm: string;
-	_calendarProvider: CalendarProvider;
+export interface SecretStoreBackend {
+	getSecret(id: string): string | null;
+	setSecret(id: string, secret: string): void;
+}
 
+const SECRET_KEY_TO_ID: Record<string, string> = {
+	magicCalendarSyncUsername: "magic-calendar-icloud-username",
+	magicCalendarSyncPassword: "magic-calendar-icloud-password",
+	trustToken: "magic-calendar-icloud-trust-token",
+	accessToken: "magic-calendar-google-access-token",
+	refreshToken: "magic-calendar-google-refresh-token",
+	clientId: "magic-calendar-google-client-id",
+	clientSecret: "magic-calendar-google-client-secret",
+	tokenType: "magic-calendar-google-token-type",
+};
 
-	constructor() {
-		this._credentialsMap = new Map<string, string>();
+const APPLE_KEYS = ["magicCalendarSyncUsername", "magicCalendarSyncPassword"] as const;
+const GOOGLE_KEYS = ["accessToken", "refreshToken", "clientId", "clientSecret", "tokenType"] as const;
+
+export const LEGACY_LOCAL_STORAGE_KEYS = [
+	"magicCalendarSyncUsername",
+	"magicCalendarSyncPassword",
+	"trustToken",
+	"clientId",
+	"clientSecret",
+	"refreshToken",
+	"tokenType",
+	"accessToken",
+] as const;
+
+export function toSecretId(key: string): string {
+	const mapped = SECRET_KEY_TO_ID[key];
+	if (mapped) return mapped;
+	const slug = key.replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase().replace(/^-|-$/g, "");
+	return `magic-calendar-${slug}`;
+}
+
+export class SafeController {
+	private backend: SecretStoreBackend | null = null;
+	private calendarProvider: CalendarProvider = CalendarProvider.NOT_SELECTED;
+	private cachedCredentials = new Map<string, string>();
+
+	injectSecretStorage(backend: SecretStoreBackend): void {
+		this.backend = backend;
 	}
 
-	injectPath(pluginPath: string){
-		this._pluginPath = pluginPath;
-		this._path = `${pluginPath}/.c.txt`;
+	injectCalendarProvider(calendarProvider: CalendarProvider): void {
+		this.calendarProvider = calendarProvider;
 	}
 
-	injectSettings(settings: SettingInterface){
-		this.settings = settings;
-		this._key = Buffer.from(this.settings.key).slice(0, 32);
-		this._iv = Buffer.from(this.settings.iv).slice(0, 16);
-		this._algorithm = "aes-256-cbc";
+	private requireBackend(): SecretStoreBackend {
+		if (!this.backend) {
+			throw new Error("SecretStorage backend has not been initialized.");
+		}
+		return this.backend;
 	}
 
-	injectCalendarProvider(calendarProvider: CalendarProvider){
-		this._calendarProvider = calendarProvider;
+	getSecret(key: string): string | null {
+		const value = this.requireBackend().getSecret(toSecretId(key));
+		if (!value) return null;
+		return value;
 	}
 
-	checkSafe(): boolean{
-		if (this._calendarProvider == CalendarProvider.NOT_SELECTED) return false;
-		if (this._calendarProvider == CalendarProvider.APPLE){
-			const username = localStorage.getItem("magicCalendarSyncUsername");
-			const password = localStorage.getItem("magicCalendarSyncPassword");
-			if (username == undefined || password == undefined) return false;
-			this._credentialsMap.set("magicCalendarSyncUsername", username);
-			this._credentialsMap.set("magicCalendarSyncPassword", password);
-			return true;
+	setSecret(key: string, value: string): void {
+		this.requireBackend().setSecret(toSecretId(key), value);
+	}
+
+	deleteSecret(key: string): void {
+		this.requireBackend().setSecret(toSecretId(key), "");
+	}
+
+	checkSafe(): boolean {
+		this.cachedCredentials.clear();
+		if (this.calendarProvider === CalendarProvider.NOT_SELECTED || !this.backend) {
+			return false;
 		}
 
-		const accessToken = localStorage.getItem("accessToken");
-		const refreshToken = localStorage.getItem("refreshToken");
-		const clientId = localStorage.getItem("clientId");
-		const clientSecret = localStorage.getItem("clientSecret");
-		const tokenType = localStorage.getItem("tokenType");
+		const requiredKeys =
+			this.calendarProvider === CalendarProvider.APPLE ? APPLE_KEYS : GOOGLE_KEYS;
 
-		if (accessToken == undefined || refreshToken == undefined || clientId == undefined || tokenType == undefined || clientSecret == undefined) return false;
-
-		this._credentialsMap.set("accessToken", accessToken);
-		this._credentialsMap.set("refreshToken", refreshToken);
-		this._credentialsMap.set("clientId", clientId);
-		this._credentialsMap.set("tokenType", tokenType);
-		this._credentialsMap.set("clientSecret", clientSecret);
+		for (const key of requiredKeys) {
+			const value = this.getSecret(key);
+			if (!value) {
+				this.cachedCredentials.clear();
+				return false;
+			}
+			this.cachedCredentials.set(key, value);
+		}
 		return true;
 	}
 
-	getCredentials(): Map<string, string>{
-		const decryptedMap = new Map<string, string>();
-		Array.from(this._credentialsMap.entries()).forEach(credentialEntry => {
-			const decryptedValue = this.decrypt(credentialEntry[1]);
-			decryptedMap.set(credentialEntry[0], decryptedValue);
-		})
-		return decryptedMap;
+	getCredentials(): Map<string, string> {
+		return new Map(this.cachedCredentials);
 	}
 
-	storeCredentials(credentials: Map<string, string>){
-		Array.from(credentials.entries()).forEach(credentialEntry => {
-			const encryptedValue = this.encrypt(credentialEntry[1]);
-			this._credentialsMap.set(credentialEntry[0], encryptedValue);
-			localStorage.setItem(credentialEntry[0], encryptedValue);
-		})
+	storeCredentials(credentials: Map<string, string>): void {
+		for (const [key, value] of credentials.entries()) {
+			this.cachedCredentials.set(key, value);
+			this.setSecret(key, value);
+		}
 	}
 
-	encrypt(text) {
-		const cipher = crypto.createCipheriv(this._algorithm, Buffer.from(this._key), this._iv.toString('hex').slice(0, 16));
-		let encrypted = cipher.update(text);
-		encrypted = Buffer.concat([encrypted, cipher.final()]);
-		return encrypted.toString('hex');
+	clearAllCredentials(): void {
+		this.cachedCredentials.clear();
+		if (this.backend) {
+			for (const key of Object.keys(SECRET_KEY_TO_ID)) {
+				this.deleteSecret(key);
+			}
+		}
+		this.clearLegacyLocalStorage();
 	}
 
-	decrypt(text) {
-		const encryptedText = Buffer.from(text, 'hex');
-		const decipher = crypto.createDecipheriv(this._algorithm, Buffer.from(this._key), this._iv.toString('hex').slice(0, 16));
-		let decrypted = decipher.update(encryptedText);
-		decrypted = Buffer.concat([decrypted, decipher.final()]);
-		return decrypted.toString();
+	clearLegacyLocalStorage(): void {
+		if (typeof localStorage === "undefined") return;
+		for (const key of LEGACY_LOCAL_STORAGE_KEYS) {
+			try {
+				if (localStorage.getItem(key) !== null) {
+					localStorage.removeItem(key);
+				}
+			} catch (e) {
+				logger.warn(`Failed clearing legacy localStorage key '${key}'`, e);
+			}
+		}
 	}
 }
 
