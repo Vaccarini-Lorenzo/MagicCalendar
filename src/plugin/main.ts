@@ -56,6 +56,7 @@ export default class MagicCalendar extends Plugin {
 
 		eventController.injectStorage(this.app.vault.adapter, processedEventsPath);
 		eventController.injectCloudControllerFactory(this._cloudEventFactory);
+		eventController.setOnEventSyncedCallback(() => calendarViewController.postProcessorUpdate());
 	}
 
 	private async initState() {
