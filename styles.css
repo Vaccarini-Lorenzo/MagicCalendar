@@ -554,39 +554,47 @@
 
 /* ==========================================================================
    NLP EDITOR HIGHLIGHT & POPOVER — Zero-Shift Native Inline Flow
-   Date/time anchors = accent capsule underline; event title = subtle neutral/cobalt underline
+   Event title = crisp architectural 1px-bordered event capsule (matches inline calendar);
+   Date/time spans = thin solid underline preserving native text color.
    ========================================================================== */
 
 .mc-nlp-editing-mark {
-	border-bottom: 1.5px dashed var(--interactive-accent);
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
-	padding: 0 2px;
-	-webkit-box-decoration-break: clone;
-	box-decoration-break: clone;
-}
-
-.mc-nlp-temporal-mark {
-	padding: 0 2px;
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
-	border-bottom: 1.5px solid color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+	padding: 1px 5px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+	color: inherit;
 	-webkit-box-decoration-break: clone;
 	box-decoration-break: clone;
 }
 
 .mc-nlp-title-mark {
-	text-decoration-line: underline;
-	text-decoration-style: dotted;
-	text-decoration-color: var(--text-muted);
-	text-decoration-thickness: 1.5px;
-	text-underline-offset: 4px;
-	border-radius: 4px;
-	transition: text-decoration-color 140ms ease, background-color 140ms ease;
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 38%, transparent);
+	color: inherit;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 
-.mc-nlp-title-mark.is-editing {
-	text-decoration-color: var(--text-normal);
+.theme-dark .mc-nlp-title-mark {
+	background: color-mix(in srgb, var(--interactive-accent) 13%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 44%, transparent);
+}
+
+.mc-nlp-temporal-mark {
+	color: inherit;
+	text-decoration-line: underline;
+	text-decoration-style: solid;
+	text-decoration-color: color-mix(in srgb, var(--interactive-accent) 52%, transparent);
+	text-decoration-thickness: 1.25px;
+	text-underline-offset: 3px;
+	transition: text-decoration-color 140ms ease;
+}
+
+.mc-nlp-temporal-mark.is-editing {
+	text-decoration-color: var(--interactive-accent);
 }
 
 .mc-nlp-widget {
@@ -600,21 +608,32 @@
 	display: inline;
 	font: inherit;
 	line-height: inherit;
-	padding: 0 2px;
-	border-radius: 4px;
-	background: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
-	border-bottom: 1.5px solid color-mix(in srgb, var(--interactive-accent) 65%, transparent);
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 38%, transparent);
 	color: inherit;
 	cursor: pointer;
 	-webkit-box-decoration-break: clone;
 	box-decoration-break: clone;
-	transition: background-color 140ms ease, border-color 140ms ease;
+	transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.theme-dark .mc-nlp-anchor {
+	background: color-mix(in srgb, var(--interactive-accent) 13%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--interactive-accent) 44%, transparent);
 }
 
 .mc-nlp-widget:hover .mc-nlp-anchor,
 .mc-nlp-widget:focus-within .mc-nlp-anchor {
-	background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
-	border-bottom-color: var(--interactive-accent);
+	background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.theme-dark .mc-nlp-widget:hover .mc-nlp-anchor,
+.theme-dark .mc-nlp-widget:focus-within .mc-nlp-anchor {
+	background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
 }
 
 .mc-nlp-popover {

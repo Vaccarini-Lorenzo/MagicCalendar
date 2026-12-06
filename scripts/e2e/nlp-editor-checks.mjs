@@ -48,10 +48,10 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 		widgetsInfo.map(w => `"${w.title}" (${w.meta.join(" ")})`).join(" ; ")
 	);
 
-	// Verify distinct title vs temporal inline styling AND exact baseline alignment (0px vertical shift)
+	// Verify event title is the prominent interactive anchor, temporal spans get subtle marks, and baseline alignment is exact
 	const highlightCheck = await cdp.eval(`(() => {
-		const anchor = document.querySelector(".mc-nlp-anchor");
-		const titleMarks = [...document.querySelectorAll(".mc-nlp-title-mark")].map(el => el.textContent.trim());
+		const anchors = [...document.querySelectorAll(".mc-nlp-anchor")];
+		const anchor = anchors[0];
 		const temporalMarks = [...document.querySelectorAll(".mc-nlp-temporal-mark")].map(el => el.textContent.trim());
 		if (!anchor) return null;
 		const line = anchor.closest(".cm-line");
@@ -68,7 +68,7 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 			}
 		}
 		return {
-			titleMarks,
+			anchorTexts: anchors.map(a => a.textContent.trim()),
 			temporalMarks,
 			deltaTop: siblingRect ? Math.abs(anchorRect.top - siblingRect.top) : null,
 			deltaBottom: siblingRect ? Math.abs(anchorRect.bottom - siblingRect.bottom) : null,
@@ -79,10 +79,11 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 		`Inline highlight drifted vertically from surrounding text: ${JSON.stringify(highlightCheck)}`
 	);
 	assert(
-		highlightCheck.titleMarks.some(t => t.toLowerCase().includes("team meeting")) &&
-			highlightCheck.titleMarks.some(t => t.toLowerCase().includes("riccardo")) &&
+		highlightCheck.anchorTexts.some(t => t.toLowerCase().includes("team meeting")) &&
+			highlightCheck.anchorTexts.some(t => t.toLowerCase().includes("riccardo")) &&
+			highlightCheck.temporalMarks.some(t => t.toLowerCase().includes("second of october")) &&
 			highlightCheck.temporalMarks.some(t => t.toLowerCase().includes("4pm")),
-		`Expected distinct title & temporal marks, got: ${JSON.stringify(highlightCheck)}`
+		`Expected event titles as prominent anchors and dates/times as secondary temporal marks, got: ${JSON.stringify(highlightCheck)}`
 	);
 
 	// 7. Edit title inline on widget #1 -> click Sync -> verify exact edited title hits CalDAV PUT & widget #2 remains intact
