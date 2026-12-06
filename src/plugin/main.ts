@@ -14,7 +14,7 @@ import {CloudStatus} from "../model/cloudCalendar/cloudStatus";
 import {GoogleCalendarController} from "../controllers/googleCalendarController";
 import {CalDavCalendarController} from "../controllers/calDavCalendarController";
 import {ICLOUD_CALDAV_URL} from "../caldav/calDavClient";
-import nlpPlugin from "./nlpExtension";
+import nlpPlugin, {refreshNlpDecorationsEffect} from "./nlpExtension";
 import {logger} from "../misc/logger";
 
 export default class MagicCalendar extends Plugin {
@@ -215,7 +215,21 @@ export default class MagicCalendar extends Plugin {
 		this._cloudEventFactory.injectSettings(this.settings);
 		cacheController.invalidate();
 		this.configurePolling();
+		this.refreshOpenEditors();
 		await this.saveSettings();
+	}
+
+	private refreshOpenEditors() {
+		this.app.workspace.iterateAllLeaves(leaf => {
+			try {
+				const cm = (leaf.view as {editor?: {cm?: {dispatch: (spec: unknown) => void}}})?.editor?.cm;
+				if (cm && typeof cm.dispatch === "function") {
+					cm.dispatch({effects: refreshNlpDecorationsEffect.of()});
+				}
+			} catch (err) {
+				logger.debug("Skipping editor refresh for leaf", err);
+			}
+		});
 	}
 
 	private getCloudController(calendarProvider: CalendarProvider): CloudController | undefined {

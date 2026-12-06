@@ -68,10 +68,12 @@ class SmartDateParser {
 
 		const duration = durations[0] ?? null;
 
-		// 1. Prefer a single combined date+time match if one exists
+		// 1. Prefer a single combined date+time match if one exists (on equal richness, prefer earliest in sentence)
 		const combinedMatches = candidates.filter(r => hasExplicitDateComp(r) && hasExplicitTimeComp(r));
 		if (combinedMatches.length > 0) {
-			const best = combinedMatches.sort((a, b) => scoreTemporalRichness(b) - scoreTemporalRichness(a))[0];
+			const best = combinedMatches.sort(
+				(a, b) => scoreTemporalRichness(b) - scoreTemporalRichness(a) || a.index - b.index
+			)[0];
 			return this.buildAnchorFromSingle(text, best, duration);
 		}
 

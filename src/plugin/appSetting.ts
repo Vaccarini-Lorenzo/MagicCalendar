@@ -176,7 +176,7 @@ export class AppSetting extends PluginSettingTab {
 			.setName("Detection sensitivity")
 			.setDesc("How strict event detection is while writing notes.")
 			.addDropdown(dropdown => {
-				dropdown.addOption("strict", "Strict (explicit time or tasks)");
+				dropdown.addOption("strict", "Strict (explicit time, tasks, or clear intent)");
 				dropdown.addOption("balanced", "Balanced (recommended)");
 				dropdown.addOption("relaxed", "Relaxed (any upcoming date)");
 				dropdown.setValue(this.plugin.settings.nlpSensitivity ?? "balanced");

@@ -84,18 +84,35 @@ class EventController {
 		return filteredEvents[0];
 	}
 
-	// Second check: Check the semantic value of the sentence (event noun and dates)
+	// Second check: Check the semantic value of the sentence (event noun and dates).
+	// Keeps existing processed events matched across title-normalization upgrades or minor phrasing tweaks
+	// while still distinguishing unrelated events on the same time slot.
 	semanticCheck(sentence: Sentence): Event | null {
 		const events = this._pathEventMap.get(sentence.filePath);
 		if (events == undefined) return null;
+		const normalizedIncoming = this.normalizeForMatch(sentence.eventNoun);
 		const filteredEvents = events.filter(event => {
-			return sentence.eventNoun == event.sentence.eventNoun &&
-				sentence.startDate.getTime() == event.sentence.startDate.getTime() &&
-				sentence.endDate.getTime() == event.sentence.endDate.getTime();
+			if (
+				sentence.startDate.getTime() !== event.sentence.startDate.getTime() ||
+				sentence.endDate.getTime() !== event.sentence.endDate.getTime()
+			) {
+				return false;
+			}
+			const normalizedExisting = this.normalizeForMatch(event.sentence.eventNoun);
+			if (normalizedIncoming === normalizedExisting) return true;
+			// Backward-compatible upgrade match: e.g. legacy stored "I'll call Dr. Patel" vs upgraded "Call Dr. Patel"
+			return (
+				normalizedExisting.endsWith(normalizedIncoming) ||
+				normalizedIncoming.endsWith(normalizedExisting)
+			);
 		});
 		if (filteredEvents.length == 0) return null;
 		filteredEvents[0].sentence.value = sentence.value;
 		return filteredEvents[0];
+	}
+
+	private normalizeForMatch(title: string): string {
+		return title.trim().toLowerCase().replace(/\s+/g, " ");
 	}
 
 	createNewEvent(sentence: Sentence): Event {

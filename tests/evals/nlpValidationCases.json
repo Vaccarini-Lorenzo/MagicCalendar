@@ -1,0 +1,533 @@
+[
+  {
+    "id": "val-01",
+    "category": "grammar_framing",
+    "text": "Next Thursday I'll have a quarterly budget review at 10:30",
+    "shouldDetect": true,
+    "expectedTitle": "Quarterly budget review",
+    "expectedStartDate": "2026-05-21",
+    "expectedEndDate": "2026-05-21",
+    "expectedStartHour": 10,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 11,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-02",
+    "category": "grammar_framing",
+    "text": "On May 29 I’ll have an eye exam at 11:15",
+    "shouldDetect": true,
+    "expectedTitle": "Eye exam",
+    "expectedStartDate": "2026-05-29",
+    "expectedEndDate": "2026-05-29",
+    "expectedStartHour": 11,
+    "expectedStartMinute": 15,
+    "expectedEndHour": 12,
+    "expectedEndMinute": 15,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-03",
+    "category": "grammar_framing",
+    "text": "We'll be having an architecture walkthrough with Sofia on June 2 from 15:00 to 16:30",
+    "shouldDetect": true,
+    "expectedTitle": "Architecture walkthrough with Sofia",
+    "expectedStartDate": "2026-06-02",
+    "expectedEndDate": "2026-06-02",
+    "expectedStartHour": 15,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 16,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-04",
+    "category": "grammar_framing",
+    "text": "I've got a physiotherapy session tomorrow at 17:30",
+    "shouldDetect": true,
+    "expectedTitle": "Physiotherapy session",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 17,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 18,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-05",
+    "category": "grammar_framing",
+    "text": "I'll have to renew my driver's license on June 8",
+    "shouldDetect": true,
+    "expectedTitle": "Renew my driver's license",
+    "expectedStartDate": "2026-06-08",
+    "expectedEndDate": "2026-06-09",
+    "expectedAllDay": true
+  },
+  {
+    "id": "val-06",
+    "category": "grammar_framing",
+    "text": "We should really update the staging cluster on May 19 at 20:00",
+    "shouldDetect": true,
+    "expectedTitle": "Update the staging cluster",
+    "expectedStartDate": "2026-05-19",
+    "expectedEndDate": "2026-05-19",
+    "expectedStartHour": 20,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 21,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-07",
+    "category": "grammar_framing",
+    "text": "I'd like to meet Chiara for espresso tomorrow at 08:45",
+    "shouldDetect": true,
+    "expectedTitle": "Meet Chiara for espresso",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 8,
+    "expectedStartMinute": 45,
+    "expectedEndHour": 9,
+    "expectedEndMinute": 45,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-08",
+    "category": "grammar_framing",
+    "text": "I'm supposed to submit the scholarship forms on May 26",
+    "shouldDetect": true,
+    "expectedTitle": "Submit the scholarship forms",
+    "expectedStartDate": "2026-05-26",
+    "expectedEndDate": "2026-05-27",
+    "expectedAllDay": true
+  },
+  {
+    "id": "val-09",
+    "category": "grammar_framing",
+    "text": "There's a neighborhood committee meeting on May 25 at 18:00",
+    "shouldDetect": true,
+    "expectedTitle": "Neighborhood committee meeting",
+    "expectedStartDate": "2026-05-25",
+    "expectedEndDate": "2026-05-25",
+    "expectedStartHour": 18,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 19,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-10",
+    "category": "grammar_framing",
+    "text": "I'm going to call my accountant tomorrow at 14:30",
+    "shouldDetect": true,
+    "expectedTitle": "Call my accountant",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 14,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 15,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-11",
+    "category": "action_semantics",
+    "text": "I'll attend a security audit briefing on May 20 at 10:00",
+    "shouldDetect": true,
+    "expectedTitle": "Attend a security audit briefing",
+    "expectedStartDate": "2026-05-20",
+    "expectedEndDate": "2026-05-20",
+    "expectedStartHour": 10,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 11,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-12",
+    "category": "action_semantics",
+    "text": "We'll hold a mentoring session for interns on May 22 at 16:00",
+    "shouldDetect": true,
+    "expectedTitle": "Hold a mentoring session for interns",
+    "expectedStartDate": "2026-05-22",
+    "expectedEndDate": "2026-05-22",
+    "expectedStartHour": 16,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 17,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-13",
+    "category": "action_semantics",
+    "text": "I'll book train tickets to Venice tomorrow at 12:00",
+    "shouldDetect": true,
+    "expectedTitle": "Book train tickets to Venice",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 12,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 13,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-14",
+    "category": "action_semantics",
+    "text": "I've booked train tickets to Venice on June 6 at 09:20",
+    "shouldDetect": true,
+    "expectedTitle": "Train tickets to Venice",
+    "expectedStartDate": "2026-06-06",
+    "expectedEndDate": "2026-06-06",
+    "expectedStartHour": 9,
+    "expectedStartMinute": 20,
+    "expectedEndHour": 10,
+    "expectedEndMinute": 20,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-15",
+    "category": "action_semantics",
+    "text": "We scheduled a customer onboarding call on May 18 at 15:00",
+    "shouldDetect": true,
+    "expectedTitle": "Customer onboarding call",
+    "expectedStartDate": "2026-05-18",
+    "expectedEndDate": "2026-05-18",
+    "expectedStartHour": 15,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 16,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-16",
+    "category": "action_semantics",
+    "text": "Cancel the gym membership tomorrow at 11:00",
+    "shouldDetect": true,
+    "expectedTitle": "Cancel the gym membership",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 11,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 12,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-17",
+    "category": "action_semantics",
+    "text": "I'll drop off the parcel at the post office tomorrow at 13:30",
+    "shouldDetect": true,
+    "expectedTitle": "Drop off the parcel at the post office",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 13,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 14,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-18",
+    "category": "action_semantics",
+    "text": "I'll watch 'The Godfather' with Luca on Saturday at 21:00",
+    "shouldDetect": true,
+    "expectedTitle": "Watch 'The Godfather' with Luca",
+    "expectedStartDate": "2026-05-16",
+    "expectedEndDate": "2026-05-16",
+    "expectedStartHour": 21,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 22,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-19",
+    "category": "subjects_casing",
+    "text": "Matteo is defending his thesis on June 11 at 10:00",
+    "shouldDetect": true,
+    "expectedTitle": "Matteo is defending his thesis",
+    "expectedStartDate": "2026-06-11",
+    "expectedEndDate": "2026-06-11",
+    "expectedStartHour": 10,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 11,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-20",
+    "category": "subjects_casing",
+    "text": "My car service appointment is on May 21 at 08:30",
+    "shouldDetect": true,
+    "expectedTitle": "Car service appointment",
+    "expectedStartDate": "2026-05-21",
+    "expectedEndDate": "2026-05-21",
+    "expectedStartHour": 8,
+    "expectedStartMinute": 30,
+    "expectedEndHour": 9,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-21",
+    "category": "subjects_casing",
+    "text": "Our annual retreat is on June 15",
+    "shouldDetect": true,
+    "expectedTitle": "Annual retreat",
+    "expectedStartDate": "2026-06-15",
+    "expectedEndDate": "2026-06-16",
+    "expectedAllDay": true
+  },
+  {
+    "id": "val-22",
+    "category": "subjects_casing",
+    "text": "Elena's piano concert is on May 30 at 19:00",
+    "shouldDetect": true,
+    "expectedTitle": "Elena's piano concert",
+    "expectedStartDate": "2026-05-30",
+    "expectedEndDate": "2026-05-30",
+    "expectedStartHour": 19,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 20,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-23",
+    "category": "subjects_casing",
+    "text": "iPad prototype review with Kazuo and Beatriz tomorrow at 16:00",
+    "shouldDetect": true,
+    "expectedTitle": "iPad prototype review with Kazuo and Beatriz",
+    "expectedStartDate": "2026-05-13",
+    "expectedEndDate": "2026-05-13",
+    "expectedStartHour": 16,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 17,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-24",
+    "category": "subjects_casing",
+    "text": "I'll have a gRPC migration sync on May 18 from 14:00 to 15:30",
+    "shouldDetect": true,
+    "expectedTitle": "gRPC migration sync",
+    "expectedStartDate": "2026-05-18",
+    "expectedEndDate": "2026-05-18",
+    "expectedStartHour": 14,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 15,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-25",
+    "category": "tricky",
+    "text": "The fifth of July I'll have a family brunch with Paolo and Francesca from 11:00 to 13:30",
+    "shouldDetect": true,
+    "expectedTitle": "Family brunch with Paolo and Francesca",
+    "expectedStartDate": "2026-07-05",
+    "expectedEndDate": "2026-07-05",
+    "expectedStartHour": 11,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 13,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-26",
+    "category": "tricky",
+    "text": "- [ ] Remember to email Prof. Ferretti by May 19",
+    "shouldDetect": true,
+    "expectedTitle": "Email Prof. Ferretti",
+    "expectedStartDate": "2026-05-19",
+    "expectedEndDate": "2026-05-20",
+    "expectedAllDay": true
+  },
+  {
+    "id": "val-27",
+    "category": "tricky",
+    "text": "On May 22 I've got a studio recording session starting at 17:00 for 3 hours",
+    "shouldDetect": true,
+    "expectedTitle": "Studio recording session",
+    "expectedStartDate": "2026-05-22",
+    "expectedEndDate": "2026-05-22",
+    "expectedStartHour": 17,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 20,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-28",
+    "category": "tricky",
+    "text": "Please don't forget to water the terrace plants on May 14 at 08:00",
+    "shouldDetect": true,
+    "expectedTitle": "Water the terrace plants",
+    "expectedStartDate": "2026-05-14",
+    "expectedEndDate": "2026-05-14",
+    "expectedStartHour": 8,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 9,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-29",
+    "category": "tricky",
+    "text": "I'm having a rehearsal with **Strings Quartet** on May 24 from 15:00 to 17:00",
+    "shouldDetect": true,
+    "expectedTitle": "Rehearsal with Strings Quartet",
+    "expectedStartDate": "2026-05-24",
+    "expectedEndDate": "2026-05-24",
+    "expectedStartHour": 15,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 17,
+    "expectedEndMinute": 0,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-30",
+    "category": "tricky",
+    "text": "Next Tuesday between 09:00 and 10:30 I'll review contracts with [[Legal/Studio Rossi|Studio Rossi]]",
+    "shouldDetect": true,
+    "expectedTitle": "Review contracts with Studio Rossi",
+    "expectedStartDate": "2026-05-19",
+    "expectedEndDate": "2026-05-19",
+    "expectedStartHour": 9,
+    "expectedStartMinute": 0,
+    "expectedEndHour": 10,
+    "expectedEndMinute": 30,
+    "expectedAllDay": false
+  },
+  {
+    "id": "val-31",
+    "category": "false_positive_negation_uncertainty",
+    "text": "I won't be joining the retrospective tomorrow at 15:00",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-32",
+    "category": "false_positive_negation_uncertainty",
+    "text": "We aren't doing the demo on May 20 at 14:00",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-33",
+    "category": "false_positive_negation_uncertainty",
+    "text": "Don't email the client tomorrow at 09:00",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-34",
+    "category": "false_positive_negation_uncertainty",
+    "text": "I might grab lunch with Marco tomorrow at 12:30",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-35",
+    "category": "false_positive_negation_uncertainty",
+    "text": "Maybe we'll visit the museum on Sunday at 15:00",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-36",
+    "category": "false_positive_negation_uncertainty",
+    "text": "The board meeting on May 25 at 10:00 has been cancelled",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-37",
+    "category": "false_positive_negation_uncertainty",
+    "text": "Should I schedule a call with HR tomorrow at 11:00?",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-38",
+    "category": "false_positive_negation_uncertainty",
+    "text": "If I finish early tomorrow at 17:00 I'll go for a run",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-39",
+    "category": "false_positive_negation_uncertainty",
+    "text": "We have no rehearsal on Thursday at 19:00",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-40",
+    "category": "false_positive_negation_uncertainty",
+    "text": "Tomorrow at 15:00 I'll",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-41",
+    "category": "false_positive_past",
+    "text": "We signed the lease on 2025-09-01.",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-42",
+    "category": "false_positive_past",
+    "text": "The concert took place last Saturday at 21:00.",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-43",
+    "category": "false_positive_past",
+    "text": "I spoke with Dr. Rossi yesterday afternoon.",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-44",
+    "category": "false_positive_past",
+    "text": "She graduated on June 14, 2023.",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-45",
+    "category": "false_positive_past",
+    "text": "Backup #108 finished at 02:30.",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-46",
+    "category": "false_positive_markdown",
+    "text": "modified: 2026-05-15",
+    "docLines": [
+      "---",
+      "modified: 2026-05-15",
+      "---",
+      "Hello"
+    ],
+    "lineIndex": 1,
+    "shouldDetect": false
+  },
+  {
+    "id": "val-47",
+    "category": "false_positive_markdown",
+    "text": "%% Tomorrow I'll have a business meeting at 3 PM %%",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-48",
+    "category": "false_positive_markdown",
+    "text": "- [x] Tomorrow I'll have a business meeting at 3 PM",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-49",
+    "category": "false_positive_non_event",
+    "text": "The museum is open daily from 10:00 to 18:00.",
+    "shouldDetect": false
+  },
+  {
+    "id": "val-50",
+    "category": "false_positive_non_event",
+    "text": "Latency peaked at 16:45:12 on eu-west-1.",
+    "shouldDetect": false
+  }
+]

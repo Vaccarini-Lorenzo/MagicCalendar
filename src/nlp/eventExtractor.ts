@@ -1,6 +1,5 @@
-import nlp from "compromise";
 import {TemporalAnchor} from "../controllers/smartDateParser";
-import {stripMarkdownFormatting} from "./markdownLineFilter";
+import {reduceTitleWithGrammar, TitleReductionResult} from "./titleReducer";
 
 export type DetectionSensitivity = "strict" | "balanced" | "relaxed";
 
@@ -19,32 +18,18 @@ export interface EventExtractionResult {
 }
 
 const SENSITIVITY_THRESHOLD: Record<DetectionSensitivity, number> = {
-	strict: 4,
+	strict: 3,
 	balanced: 2,
 	relaxed: 1,
 };
 
-const LEADING_FILLER_PATTERNS: readonly RegExp[] = [
-	/^(?:reminder|note|todo|action|event|schedule)\s*[:–-]\s*/i,
-	/^(?:reminder|note)\s+to\s+/i,
-	/^(?:please\s+)?remember\s+to\s+/i,
-	/^(?:don['’]t|do\s+not)\s+forget\s+to\s+/i,
-	/^(?:i|we)\s+(?:still\s+)?(?:need|have|want|plan|intend|gotta|got)\s+to\s+/i,
-	/^(?:need\s+to|have\s+to|gotta)\s+/i,
-	/^(?:i['’]m|i\s+am|we['’]re|we\s+are)\s+(?:going\s+to|gonna|planning\s+to|scheduled\s+to)\s+/i,
-	/^(?:i['’]m|i\s+am|we['’]re|we\s+are)\s+having\s+(?:a|an|the)?\s*/i,
-	/^(?:i|we)\s+(?:will|['’]ll)\s+have\s+(?:a|an|the)?\s*/i,
-	/^(?:i|we)\s+(?:will|['’]ll)\s+/i,
-	/^(?:i|we)\s+have\s+(?:a|an|the)\s+/i,
-	/^(?:i|we)\s+have\s+(?=[A-Za-z])/i,
-	/^(?:there\s+is|there['’]s)\s+(?:a|an|the)\s+/i,
-];
-
-const FUTURE_COMMITMENT_VERB_RE =
-	/^(?:(?:i|we)\s+)?(?:scheduled|booked|reserved|planned|arranged|confirmed|set\s+up|invited)\b/i;
-
+/**
+ * Non-event static/cancelled clause patterns (kept narrow and semantic).
+ * Note: imperative "Cancel the meeting tomorrow at 10:00" is intentionally NOT blocked here;
+ * passive/adjectival "is cancelled" / "was canceled" / "cancel it" IS blocked.
+ */
 const NON_EVENT_CLAUSE_RE =
-	/\b(?:used\s+to|is\s+open|are\s+open|open\s+daily|opening\s+hours|business\s+hours|store\s+hours|cancel\s+it|cancelled|canceled)\b/i;
+	/\b(?:used\s+to|is\s+open|are\s+open|open\s+daily|opening\s+hours|business\s+hours|store\s+hours|cancel\s+it|(?:is|was|has\s+been|been|got)\s+cancell?ed)\b/i;
 
 export function isolateAnchorClause(text: string, anchor: TemporalAnchor): ClauseSpan {
 	const splitRegex =
@@ -68,7 +53,7 @@ export function isolateAnchorClause(text: string, anchor: TemporalAnchor): Claus
 	return {text, startOffset: 0, endOffset: text.length};
 }
 
-function subtractAnchorSpans(clause: ClauseSpan, anchor: TemporalAnchor): string {
+export function subtractAnchorSpans(clause: ClauseSpan, anchor: TemporalAnchor): string {
 	const localSpans = anchor.spans
 		.map(s => ({
 			start: Math.max(0, s.index - clause.startOffset),
@@ -95,48 +80,19 @@ function subtractAnchorSpans(clause: ClauseSpan, anchor: TemporalAnchor): string
 }
 
 export function extractClauseTitle(clause: ClauseSpan, anchor: TemporalAnchor): string {
-	let title = stripMarkdownFormatting(subtractAnchorSpans(clause, anchor))
-		.replace(/\(\s*\)|\[\s*\]/g, " ")
-		.replace(/[.!?]+$/, "")
-		.trim();
-
-	let changed = true;
-	for (let guard = 0; changed && guard < 4; guard++) {
-		changed = false;
-		for (const pattern of LEADING_FILLER_PATTERNS) {
-			const next = title.replace(pattern, "").trim();
-			if (next !== title && next.length > 0) {
-				title = next;
-				changed = true;
-			}
-		}
-	}
-
-	title = title
-		.replace(/\s+(?:is|are|was|will\s+be|takes\s+place|starts|begins)$/i, "")
-		.replace(/^(?:on|at|by|from|in|for|until|till|before|after)\s+(?=[,.:;-]|$)/i, "")
-		.replace(/\s+(?:on|at|by|from|for|until|till|between|before|after)$/i, "")
-		.replace(/^[,:;–—-]\s*/, "")
-		.replace(/\s*[,:;–—-]$/, "")
-		.replace(/\s+/g, " ")
-		.replace(/^(?:a|an)\s+/i, "")
-		.trim();
-
-	if (title.length > 0 && /^[a-z]/.test(title)) {
-		title = title[0].toUpperCase() + title.slice(1);
-	}
-	return title;
+	const withoutDates = subtractAnchorSpans(clause, anchor);
+	return reduceTitleWithGrammar(withoutDates, clause.text).title;
 }
 
 export function scoreEventConfidence(
 	clauseText: string,
-	clauseWithoutDates: string,
-	title: string,
+	reduction: TitleReductionResult,
 	anchor: TemporalAnchor,
 	isOpenTask: boolean,
 	referenceDate: Date
 ): number {
-	if (!title || title.length < 2 || !/[a-zA-Z0-9]/.test(title)) return -10;
+	if (reduction.suppressedReason) return -10;
+	if (!reduction.title || reduction.title.length < 2 || !/[a-zA-Z0-9]/.test(reduction.title)) return -10;
 	if (anchor.isBareColonTime || anchor.isHashPrefixed) return -10;
 	if (NON_EVENT_CLAUSE_RE.test(clauseText) && !isOpenTask) return -10;
 
@@ -162,24 +118,23 @@ export function scoreEventConfidence(
 
 	if (isOpenTask) score += 2;
 
-	const textForGrammar = clauseWithoutDates.trim() || clauseText.trim();
-	const doc = nlp(textForGrammar);
-	const hasFutureOrModal = doc.has("(#FutureTense|#Modal)");
-	const hasImperative = doc.verbs().isImperative().length > 0;
-	const hasFraming = LEADING_FILLER_PATTERNS.some(p => p.test(textForGrammar));
-	const isFutureCommitment = FUTURE_COMMITMENT_VERB_RE.test(textForGrammar) && daysFromToday >= 0;
-	const hasPresentPlanVerb =
-		/^(?:i|we)\s+(?:meet|have|visit|fly|leave|start|present|host|attend|see|call|join|go)\b/i.test(textForGrammar);
+	// If a booking verb refers to a past date ("I booked a hotel last month"), treat as narrative past instead
+	const effectiveNarrativePast =
+		reduction.hasNarrativePast || (reduction.isBookingCommitment && daysFromToday < 0);
 
-	const hasPastTense = doc.has("#PastTense") && !isFutureCommitment && !hasFraming;
-	if (hasPastTense && !hasFutureOrModal && !isOpenTask) score -= 4;
-	if (hasFutureOrModal || hasImperative || hasFraming || hasPresentPlanVerb || isFutureCommitment) {
+	if (effectiveNarrativePast && !isOpenTask) {
+		score -= 4;
+	} else if (reduction.hasActionOrFutureVerb) {
 		score += 2;
 	}
 
-	const hasOnlyCopulaOrNoVerb = doc.verbs().length === 0 || /^\s*.*\s+(?:is|are)\s*$/i.test(textForGrammar);
-	if (hasOnlyCopulaOrNoVerb && !hasPastTense && daysFromToday >= 0 && anchor.hasExplicitDate) {
+	if (reduction.isNominalOrCopulaOnly && !effectiveNarrativePast && daysFromToday >= 0 && anchor.hasExplicitDate) {
 		score += 1;
+	}
+
+	// Suppress completed build/backup/job log lines ("Build #42 completed at 14:05", "Backup #108 finished at 02:30")
+	if (/\b(?:build|backup|deploy|job|pipeline)\s*#?\d*\s+(?:completed|finished|succeeded|failed)\b/i.test(clauseText)) {
+		score -= 6;
 	}
 
 	if (
@@ -210,10 +165,14 @@ function findTitleSpansInClause(
 	title: string
 ): Array<{index: number; endIndex: number}> {
 	const localAnchors = anchor.spans
-		.map(s => ({start: Math.max(0, s.index - clause.startOffset), end: Math.min(clause.text.length, s.endIndex - clause.startOffset)}))
+		.map(s => ({
+			start: Math.max(0, s.index - clause.startOffset),
+			end: Math.min(clause.text.length, s.endIndex - clause.startOffset),
+		}))
 		.filter(s => s.start < s.end)
 		.sort((a, b) => a.start - b.start);
-	const overlapsAnchor = (start: number, end: number) => localAnchors.some(a => start < a.end && end > a.start);
+	const overlapsAnchor = (start: number, end: number) =>
+		localAnchors.some(a => start < a.end && end > a.start);
 
 	const lowerTitle = title.toLowerCase();
 	if (lowerTitle.length >= 2) {
@@ -223,7 +182,7 @@ function findTitleSpansInClause(
 		}
 	}
 
-	const words = lowerTitle.match(/[a-z0-9']+/gi) ?? [];
+	const words = lowerTitle.match(/[a-z0-9\u00C0-\u024F'’:-]+/gi) ?? [];
 	const hits: Array<{start: number; end: number}> = [];
 	let searchFrom = 0;
 	for (const word of words) {
@@ -245,7 +204,7 @@ function findTitleSpansInClause(
 	for (let i = 1; i < hits.length; i++) {
 		const prev = merged[merged.length - 1];
 		const gap = clause.text.slice(prev.end, hits[i].start);
-		if (!overlapsAnchor(prev.end, hits[i].start) && /^[\s,.:;\-–—'"()[\]*_~]+$/.test(gap)) {
+		if (!overlapsAnchor(prev.end, hits[i].start) && /^[\s,.:;\-–—'"()[\]*_~|]+$/.test(gap)) {
 			prev.end = hits[i].end;
 		} else {
 			merged.push({...hits[i]});
@@ -278,11 +237,10 @@ export function extractEventFromClause(
 
 	const clause = isolateAnchorClause(cleanText, anchor);
 	const clauseWithoutDates = subtractAnchorSpans(clause, anchor);
-	const title = extractClauseTitle(clause, anchor);
+	const reduction = reduceTitleWithGrammar(clauseWithoutDates, clause.text);
 	const confidence = scoreEventConfidence(
 		clause.text,
-		clauseWithoutDates,
-		title,
+		reduction,
 		anchor,
 		isOpenTask,
 		referenceDate
@@ -291,10 +249,10 @@ export function extractEventFromClause(
 	if (confidence < SENSITIVITY_THRESHOLD[sensitivity]) return null;
 
 	return {
-		title,
+		title: reduction.title,
 		confidence,
 		clauseStart: clause.startOffset,
 		clauseEnd: clause.endOffset,
-		titleSpans: findTitleSpansInClause(clause, anchor, title),
+		titleSpans: findTitleSpansInClause(clause, anchor, reduction.title),
 	};
 }

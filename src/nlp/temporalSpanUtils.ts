@@ -75,7 +75,6 @@ export function scoreTemporalRichness(result: ParsedResult): number {
 	if (result.start.isCertain("day")) score += 3;
 	if (result.start.isCertain("weekday")) score += 2;
 	if (result.start.isCertain("hour")) score += 4;
-	if (result.start.isCertain("meridiem")) score += 1;
 	if (result.end) score += 3;
 	if (/^(?:morning|afternoon|evening|night|noon|midnight)$/i.test(result.text.trim())) {
 		score -= 4;

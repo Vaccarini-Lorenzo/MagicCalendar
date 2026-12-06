@@ -8,7 +8,7 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 		await leaf.setViewState({type: "markdown", state: {...leaf.getViewState().state, mode: "source"}});
 	})()`);
 
-	// 6. Verify ALL 3 valid events (including split date + time sentence) render widgets while false positives do NOT
+	// 6. Verify ALL 3 valid events render exact titles while negation, uncertainty, past-tense, completed task, frontmatter & code blocks do NOT
 	const widgetsInfo = await waitFor(
 		() =>
 			cdp.eval(`(() => {
@@ -25,25 +25,24 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 
 	assert(
 		widgetsInfo.length === 3,
-		`Expected exactly 3 widgets (no false positives from frontmatter/past-tense/completed-task/code-blocks), got ${widgetsInfo.length}: ${JSON.stringify(widgetsInfo)}`
+		`Expected exactly 3 widgets (rejecting negation/uncertainty/past-tense/completed-task/frontmatter/code), got ${widgetsInfo.length}: ${JSON.stringify(widgetsInfo)}`
 	);
 	assert(
-		widgetsInfo[0].title.toLowerCase().includes("team meeting"),
-		`First widget unexpected title: ${JSON.stringify(widgetsInfo[0])}`
+		widgetsInfo[0].title === "Business meeting" &&
+			widgetsInfo[0].meta.some(m => m.includes("15:00") && m.includes("16:00")),
+		`First widget (screenshot regression) expected exact "Business meeting" (15:00-16:00), got: ${JSON.stringify(widgetsInfo[0])}`
 	);
 	assert(
-		widgetsInfo[1].title.toLowerCase().includes("riccardo") &&
-			widgetsInfo[1].title.toLowerCase().includes("maria") &&
+		widgetsInfo[1].title === "Meeting with Riccardo and with Maria" &&
 			widgetsInfo[1].meta.some(m => m.includes("16:00") && m.includes("18:00")),
-		`Second widget (split date+time) unexpected result: ${JSON.stringify(widgetsInfo[1])}`
+		`Second widget (split date+time) expected exact "Meeting with Riccardo and with Maria" (16:00-18:00), got: ${JSON.stringify(widgetsInfo[1])}`
 	);
 	assert(
-		widgetsInfo[2].title.toLowerCase().includes("dentist appointment") &&
-			widgetsInfo[2].title.toLowerCase().includes("priya"),
-		`Third widget unexpected title: ${JSON.stringify(widgetsInfo[2])}`
+		widgetsInfo[2].title === "Dentist appointment with Dr. Priya",
+		`Third widget expected exact "Dentist appointment with Dr. Priya", got: ${JSON.stringify(widgetsInfo[2])}`
 	);
 	record(
-		"6. Multi-line NLP detects 3 valid events (incl. split date+time) & rejects false positives",
+		"6. Grammar NLP detects 3 exact titles & rejects negation/uncertainty/past/code FPs",
 		true,
 		widgetsInfo.map(w => `"${w.title}" (${w.meta.join(" ")})`).join(" ; ")
 	);
@@ -79,62 +78,85 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 		`Inline highlight drifted vertically from surrounding text: ${JSON.stringify(highlightCheck)}`
 	);
 	assert(
-		highlightCheck.anchorTexts.some(t => t.toLowerCase().includes("team meeting")) &&
+		highlightCheck.anchorTexts[0] === "business meeting" &&
 			highlightCheck.anchorTexts.some(t => t.toLowerCase().includes("riccardo")) &&
-			highlightCheck.temporalMarks.some(t => t.toLowerCase().includes("second of october")) &&
-			highlightCheck.temporalMarks.some(t => t.toLowerCase().includes("4pm")),
-		`Expected event titles as prominent anchors and dates/times as secondary temporal marks, got: ${JSON.stringify(highlightCheck)}`
+			highlightCheck.temporalMarks.some(t => t.toLowerCase().includes("tomorrow")) &&
+			highlightCheck.temporalMarks.some(t => t.toLowerCase().includes("3 pm")),
+		`Expected exact title anchors and secondary temporal marks, got: ${JSON.stringify(highlightCheck)}`
 	);
 
-	// 7. Edit title inline on widget #1 -> click Sync -> verify exact edited title hits CalDAV PUT & widget #2 remains intact
-	const eventsBeforePut = caldav.events.size;
-	await cdp.eval(`(() => {
-		const firstWidget = document.querySelectorAll(".mc-nlp-widget")[0];
-		const input = firstWidget.querySelector(".mc-nlp-title-input");
-		input.value = "Weekly Team Sync";
-		input.dispatchEvent(new Event("input", {bubbles: true}));
-		firstWidget.querySelector(".mc-nlp-btn.is-primary").click();
-	})()`);
-
-	await waitFor(() => caldav.events.size > eventsBeforePut, "CalDAV PUT request for synced NLP event");
+	// 7a. Sync widget #1 WITHOUT editing -> verify exact generated title "Business meeting" hits CalDAV PUT!
+	const eventsBeforeFirstPut = caldav.events.size;
+	await cdp.eval(`document.querySelectorAll(".mc-nlp-widget")[0].querySelector(".mc-nlp-btn.is-primary").click()`);
+	await waitFor(() => caldav.events.size > eventsBeforeFirstPut, "CalDAV PUT for unedited NLP event");
 
 	const processedPath = path.join(pluginDir, "processed-events.json");
-	const processedData = await waitFor(() => {
+	const processedAfterFirst = await waitFor(() => {
 		if (!fs.existsSync(processedPath)) return null;
 		try {
 			const raw = fs.readFileSync(processedPath, "utf8");
-			return raw.trim() ? JSON.parse(raw) : null;
+			const parsed = raw.trim() ? JSON.parse(raw) : null;
+			return parsed?.events?.length >= 1 ? parsed : null;
 		} catch {
 			return null;
 		}
-	}, "processed-events.json written via vault.adapter");
+	}, "processed-events.json written after unedited sync");
 
-	assert(processedData.events.length === 1, `Expected 1 processed event, got ${processedData.events.length}`);
 	assert(
-		processedData.events[0].eventNoun === "Weekly Team Sync",
-		`Expected edited title "Weekly Team Sync", got "${processedData.events[0].eventNoun}"`
+		processedAfterFirst.events[0].eventNoun === "Business meeting",
+		`Unedited sync must send exact "Business meeting", got "${processedAfterFirst.events[0].eventNoun}"`
 	);
 
 	// Verify only widget #1 disappeared via StateEffect (2 remaining widgets still present!)
-	const remainingWidgets = await waitFor(
+	await waitFor(
+		() => cdp.eval(`document.querySelectorAll(".mc-nlp-widget").length === 2`),
+		"Remaining two widgets after syncing first"
+	);
+
+	// 7b. Edit title inline on remaining widget #1 -> Sync -> verify user edit overrides generated title cleanly
+	const eventsBeforeSecondPut = caldav.events.size;
+	await cdp.eval(`(() => {
+		const widget = document.querySelectorAll(".mc-nlp-widget")[0];
+		const input = widget.querySelector(".mc-nlp-title-input");
+		input.value = "Riccardo & Maria Sync";
+		input.dispatchEvent(new Event("input", {bubbles: true}));
+		widget.querySelector(".mc-nlp-btn.is-primary").click();
+	})()`);
+	await waitFor(() => caldav.events.size > eventsBeforeSecondPut, "CalDAV PUT for user-edited NLP event");
+
+	const processedAfterSecond = await waitFor(() => {
+		try {
+			const raw = fs.readFileSync(processedPath, "utf8");
+			const parsed = raw.trim() ? JSON.parse(raw) : null;
+			return parsed?.events?.length >= 2 ? parsed : null;
+		} catch {
+			return null;
+		}
+	}, "processed-events.json updated after edited sync");
+
+	assert(
+		processedAfterSecond.events[1].eventNoun === "Riccardo & Maria Sync",
+		`Edited sync expected "Riccardo & Maria Sync", got "${processedAfterSecond.events[1].eventNoun}"`
+	);
+
+	const finalRemaining = await waitFor(
 		() =>
 			cdp.eval(`(() => {
 				const widgets = [...document.querySelectorAll(".mc-nlp-widget")];
-				return widgets.length === 2
+				return widgets.length === 1
 					? widgets.map(w => w.querySelector(".mc-nlp-title-input")?.value)
 					: null;
 			})()`),
-		"Remaining two widgets after syncing first"
+		"Single remaining widget after two syncs"
 	);
 	assert(
-		remainingWidgets.some(t => t.toLowerCase().includes("riccardo")) &&
-			remainingWidgets.some(t => t.toLowerCase().includes("priya")),
-		`Expected remaining 2 widgets, got ${JSON.stringify(remainingWidgets)}`
+		finalRemaining[0] === "Dentist appointment with Dr. Priya",
+		`Expected final remaining widget to be Dentist appointment with Dr. Priya, got ${JSON.stringify(finalRemaining)}`
 	);
 
 	record(
-		"7. Inline title edit + Sync sends real CalDAV PUT & preserves remaining widgets",
+		"7. Unedited sync sends exact 'Business meeting' + edited sync overrides + preserves 3rd widget",
 		true,
-		`synced="${processedData.events[0].eventNoun}", remaining=${JSON.stringify(remainingWidgets)}`
+		`synced1="${processedAfterSecond.events[0].eventNoun}", synced2="${processedAfterSecond.events[1].eventNoun}", remaining="${finalRemaining[0]}"`
 	);
 }
