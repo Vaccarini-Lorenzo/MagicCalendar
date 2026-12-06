@@ -13,7 +13,7 @@ export interface SelectionRange {
 	index: number;
 	/** 0-based end character index (exclusive) inside the raw line */
 	endIndex: number;
-	type: "anchor" | "title";
+	type: "anchor" | "temporal" | "title";
 }
 
 export interface NlpProcessResult {
@@ -83,18 +83,39 @@ class NlpController {
 
 		const event = semanticMatch ?? eventController.createNewEvent(sentence);
 
-		// Compute exact raw-line character offsets for CodeMirror decorations
-		// Highlight all merged temporal spans (e.g. primary date pill + subtle underline on split time span)
-		const selection: SelectionRange[] = anchor.spans.map((span, idx) => {
+		// Compute exact non-overlapping raw-line character offsets for CodeMirror decorations:
+		// - "anchor": primary date/time span (interactive trigger for the event popover)
+		// - "temporal": secondary split date/time span (same date/time style)
+		// - "title": extracted event title span(s) (distinct visual treatment)
+		const selection: SelectionRange[] = [];
+
+		anchor.spans.forEach((span, idx) => {
 			const start = lineCtx.contentOffset + span.index;
 			const end = lineCtx.contentOffset + span.endIndex;
-			return {
+			selection.push({
 				value: sentence.value.slice(start, end),
 				index: start,
 				endIndex: end,
-				type: idx === 0 ? "anchor" : "title",
-			};
+				type: idx === 0 ? "anchor" : "temporal",
+			});
 		});
+
+		for (const span of extraction.titleSpans) {
+			const start = lineCtx.contentOffset + span.index;
+			const end = lineCtx.contentOffset + span.endIndex;
+			const overlaps = selection.some(existing => start < existing.endIndex && end > existing.index);
+			if (!overlaps && end > start) {
+				selection.push({
+					value: sentence.value.slice(start, end),
+					index: start,
+					endIndex: end,
+					type: "title",
+				});
+			}
+		}
+
+		// RangeSetBuilder requires decorations strictly ordered by start offset
+		selection.sort((a, b) => a.index - b.index);
 
 		return {
 			selection,

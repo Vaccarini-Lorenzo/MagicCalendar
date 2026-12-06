@@ -1,4 +1,4 @@
-import {App, PluginSettingTab, Setting, TextComponent} from "obsidian";
+import {App, PluginSettingTab, setIcon, Setting, TextComponent} from "obsidian";
 import MagicCalendar from "./main";
 import {CalendarProvider, getProviderLabel} from "../model/cloudCalendar/calendarProvider";
 import {CalendarViewMode} from "../model/calendarViewQuery";
@@ -42,9 +42,8 @@ export class AppSetting extends PluginSettingTab {
 		this.calendars = [];
 	}
 
-	updateCalendarDropdown(calendars: CalendarInfo[]) {
+	updateCalendarDropdown(calendars: CalendarInfo[]): void {
 		this.calendars = calendars;
-		// Re-render if settings tab is currently mounted
 		if (this.containerEl.isConnected && this.containerEl.childElementCount > 0) {
 			this.display();
 		}
@@ -53,27 +52,63 @@ export class AppSetting extends PluginSettingTab {
 	display(): void {
 		const {containerEl} = this;
 		containerEl.empty();
+		containerEl.addClass("mc-settings-tab");
 
-		new Setting(containerEl)
-			.setName("Calendar provider")
-			.setDesc(`Current: ${getProviderLabel(this.plugin.settings.calendarProvider)}`)
-			.addButton(btn => {
-				btn.setButtonText("Configure / Connect").onClick(() => {
-					this.plugin.openStatusModal();
-				});
-			});
+		this.renderStatusBanner(containerEl);
+		this.renderAccountSection(containerEl);
+		this.renderInlineViewsSection(containerEl);
+		this.renderDetectionSection(containerEl);
+		this.renderAdvancedSection(containerEl);
+	}
+
+	private renderStatusBanner(containerEl: HTMLElement): void {
+		const isConnected = this.calendars.length > 0 && this.plugin.settings.calendarProvider !== CalendarProvider.NOT_SELECTED;
+		const providerLabel = getProviderLabel(this.plugin.settings.calendarProvider);
+
+		const banner = containerEl.createDiv({cls: "mc-settings-banner"});
+		const left = banner.createDiv({cls: "mc-settings-banner-info"});
+
+		const statusRow = left.createDiv({cls: "mc-settings-banner-title-row"});
+		const pill = statusRow.createSpan({
+			cls: isConnected ? "mc-status-pill is-connected" : "mc-status-pill is-idle",
+		});
+		pill.createSpan({cls: "mc-status-dot", attr: {"aria-hidden": "true"}});
+		pill.createSpan({text: isConnected ? "Connected" : "Not connected"});
+		statusRow.createSpan({cls: "mc-settings-banner-provider", text: providerLabel});
+
+		const activeCal = this.calendars.find(
+			c => c.id === this.plugin.settings.calendar || c.name === this.plugin.settings.calendar
+		);
+		left.createDiv({
+			cls: "mc-settings-banner-desc",
+			text: isConnected
+				? `Target calendar: ${activeCal?.name ?? this.calendars[0]?.name ?? "Default"}`
+				: "Connect iCloud, Google Calendar, or CalDAV to sync events.",
+		});
+
+		const actionBtn = banner.createEl("button", {
+			cls: isConnected ? "mc-btn" : "mc-btn mc-btn-primary",
+			text: isConnected ? "Manage" : "Connect",
+			attr: {type: "button"},
+		});
+		actionBtn.addEventListener("click", () => this.plugin.openStatusModal());
+	}
+
+	private renderAccountSection(containerEl: HTMLElement): void {
+		new Setting(containerEl).setName("Calendar & sync").setHeading();
 
 		if (this.calendars.length === 0) {
 			new Setting(containerEl)
 				.setName("Target calendar")
-				.setDesc("Connect a calendar provider first to choose a target calendar.")
+				.setDesc("Connect a provider to choose a calendar.")
 				.addDropdown(dropDown => {
+					dropDown.addOption("", "No calendars");
 					dropDown.setDisabled(true);
 				});
 		} else {
 			new Setting(containerEl)
 				.setName("Target calendar")
-				.setDesc("Calendar used for syncing detected events and rendering inline views.")
+				.setDesc("Default calendar for synced events and inline views.")
 				.addDropdown(dropdown => {
 					this.calendars.forEach(cal => dropdown.addOption(cal.id, cal.name));
 					const currentMatch = this.calendars.find(
@@ -88,8 +123,40 @@ export class AppSetting extends PluginSettingTab {
 		}
 
 		new Setting(containerEl)
-			.setName("Default inline calendar view")
-			.setDesc("Layout used when a magic-calendar block does not specify a view option.")
+			.setName("Time zone")
+			.setDesc("IANA time zone (e.g. Europe/Rome, America/New_York).")
+			.addText(tz => {
+				tz.setPlaceholder("Europe/Rome");
+				tz.setValue(this.plugin.settings.tz);
+				tz.onChange(async value => {
+					this.plugin.settings.tz = value;
+					await this.plugin.updateSettings();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Auto-refresh interval (minutes)")
+			.setDesc("Minutes between background refreshes (0 disables).")
+			.addText(text => {
+				text.inputEl.type = "number";
+				text.inputEl.min = "0";
+				text.inputEl.step = "1";
+				text.setValue(String(this.plugin.settings.syncIntervalMinutes));
+				text.onChange(async value => {
+					const parsed = Number(value);
+					if (!Number.isFinite(parsed) || parsed < 0) return;
+					this.plugin.settings.syncIntervalMinutes = Math.floor(parsed);
+					await this.plugin.updateSettings();
+				});
+			});
+	}
+
+	private renderInlineViewsSection(containerEl: HTMLElement): void {
+		new Setting(containerEl).setName("Inline calendar views").setHeading();
+
+		new Setting(containerEl)
+			.setName("Default layout")
+			.setDesc("Used when a magic-calendar block omits view:.")
 			.addDropdown(dropdown => {
 				dropdown.addOption("agenda", "Agenda (list by day)");
 				dropdown.addOption("vertical", "Vertical (days as columns)");
@@ -100,34 +167,14 @@ export class AppSetting extends PluginSettingTab {
 					await this.plugin.updateSettings();
 				});
 			});
+	}
+
+	private renderDetectionSection(containerEl: HTMLElement): void {
+		new Setting(containerEl).setName("Natural-language detection").setHeading();
 
 		new Setting(containerEl)
-			.setName("Time zone")
-			.setDesc("IANA time zone used for calendar events (e.g. Europe/Rome, America/New_York).")
-			.addText(tz => {
-				tz.setValue(this.plugin.settings.tz);
-				tz.onChange(async value => {
-					this.plugin.settings.tz = value;
-					await this.plugin.updateSettings();
-				});
-			});
-
-		new Setting(containerEl)
-			.setName("Auto-refresh interval (minutes)")
-			.setDesc("How often inline calendar views refresh from your provider (0 disables polling).")
-			.addText(text => {
-				text.setValue(String(this.plugin.settings.syncIntervalMinutes));
-				text.onChange(async value => {
-					const parsed = Number(value);
-					if (!Number.isFinite(parsed) || parsed < 0) return;
-					this.plugin.settings.syncIntervalMinutes = Math.floor(parsed);
-					await this.plugin.updateSettings();
-				});
-			});
-
-		new Setting(containerEl)
-			.setName("Event detection sensitivity")
-			.setDesc("Controls how eager natural-language event detection is while writing notes.")
+			.setName("Detection sensitivity")
+			.setDesc("How strict event detection is while writing notes.")
 			.addDropdown(dropdown => {
 				dropdown.addOption("strict", "Strict (explicit time or tasks)");
 				dropdown.addOption("balanced", "Balanced (recommended)");
@@ -140,10 +187,10 @@ export class AppSetting extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName("Custom symbol")
-			.setDesc("Wrap an event title with this delimiter to force recognition.")
+			.setName("Custom delimiter symbol")
+			.setDesc("Optional delimiter to force event title recognition.")
 			.addText(text => {
-				text.setPlaceholder("N/A");
+				text.setPlaceholder("None");
 				text.setValue(this.plugin.settings.customSymbol);
 				text.onChange(async value => {
 					this.plugin.settings.customSymbol = value;
@@ -151,22 +198,31 @@ export class AppSetting extends PluginSettingTab {
 				});
 			});
 
+		const addBannedPattern = async () => {
+			const bannedPattern = this.bannedPatternText.getValue().trim();
+			if (!bannedPattern) return;
+			this.bannedListHTML.append(bannedPattern);
+			this.bannedPatternText.setValue("");
+			await this.plugin.updateSettings();
+		};
+
 		new Setting(containerEl)
-			.setName("Ban pattern")
-			.setDesc("Lines containing any of these patterns will be ignored by event detection.")
+			.setName("Banned patterns")
+			.setDesc("Ignore lines matching any of these patterns.")
 			.addText(text => {
 				this.bannedPatternText = text;
 				text.setPlaceholder("Banned pattern");
+				text.inputEl.addEventListener("keydown", e => {
+					if (e.key === "Enter") {
+						e.preventDefault();
+						void addBannedPattern();
+					}
+				});
 			})
 			.addButton(button => {
 				button.setIcon("plus");
-				button.onClick(async () => {
-					const bannedPattern = this.bannedPatternText.getValue().trim();
-					if (!bannedPattern) return;
-					this.bannedListHTML.append(bannedPattern);
-					this.bannedPatternText.setValue("");
-					await this.plugin.updateSettings();
-				});
+				button.setTooltip("Add banned pattern");
+				button.onClick(() => void addBannedPattern());
 			});
 
 		this.bannedListHTML = new settingListHTML(
@@ -175,8 +231,12 @@ export class AppSetting extends PluginSettingTab {
 			this.plugin.settings.bannedPatterns
 		);
 		this.bannedListHTML.build();
+	}
 
-		new Setting(containerEl)
+	private renderAdvancedSection(containerEl: HTMLElement): void {
+		new Setting(containerEl).setName("Diagnostics").setHeading();
+
+		const debugSetting = new Setting(containerEl)
 			.setName("Debug mode")
 			.setDesc("Write verbose diagnostic logs to the developer console.")
 			.addToggle(toggle => {
@@ -186,9 +246,13 @@ export class AppSetting extends PluginSettingTab {
 					await this.plugin.updateSettings();
 				});
 			});
+
+		const iconEl = debugSetting.nameEl.createSpan({cls: "mc-setting-inline-icon", attr: {"aria-hidden": "true"}});
+		setIcon(iconEl, "terminal");
+		debugSetting.nameEl.prepend(iconEl);
 	}
 
-	async updateBannedPatterns(deletedPattern: string) {
+	async updateBannedPatterns(deletedPattern: string): Promise<void> {
 		this.plugin.settings.bannedPatterns.remove(deletedPattern);
 		await this.plugin.updateSettings();
 	}

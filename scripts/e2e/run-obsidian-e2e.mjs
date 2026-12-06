@@ -55,7 +55,7 @@ async function runTests() {
 			() =>
 				cdp.eval(`(() => {
 					const root = window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl;
-					const labels = [...root.querySelectorAll(".magicCalendarServiceProviderLabel")].map(el => el.textContent);
+					const labels = [...root.querySelectorAll(".mc-provider-label")].map(el => el.textContent);
 					return labels.length === 3 ? labels : null;
 				})()`),
 			"3 provider buttons in StatusModal"
@@ -67,7 +67,7 @@ async function runTests() {
 		record("2. StatusModal opens with iCloud / Google / CalDAV providers", true, providerLabels.join(", "));
 
 		// 3. Connect to live mock CalDAV server via modal form
-		await cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelector('.magicCalendarServiceProviderButton[title="CalDAV"]').click()`);
+		await cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelector('.mc-provider-row[title="CalDAV"]').click()`);
 		await waitFor(
 			() => cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelector("h1")?.textContent === "Connect CalDAV Calendar"`),
 			"CalDAV login form"
@@ -186,10 +186,10 @@ async function runTests() {
 			await plugin.selectProviderCallback(0);
 		})()`);
 		await waitFor(
-			() => cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelectorAll(".magicCalendarServiceProviderButton").length === 3`),
+			() => cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelectorAll(".mc-provider-row").length === 3`),
 			"Provider selector after disconnect"
 		);
-		await cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelector('.magicCalendarServiceProviderButton[title="Google"]').click()`);
+		await cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelector('.mc-provider-row[title="Google"]').click()`);
 		await waitFor(
 			() => cdp.eval(`window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl.querySelector("h1")?.textContent === "Connect Google Calendar"`),
 			"Google BYO OAuth screen"
@@ -199,7 +199,7 @@ async function runTests() {
 			() =>
 				cdp.eval(`(() => {
 					const root = window.app.plugins.plugins["magic-calendar"]._statusModal.contentEl;
-					return root.querySelector("h1")?.textContent === "Connection error" ? root.querySelector("p")?.textContent : null;
+					return root.querySelector("h1")?.textContent === "Connection error" ? root.querySelector(".mc-modal-alert-msg")?.textContent : null;
 				})()`),
 			"Google missing-credentials error screen"
 		);

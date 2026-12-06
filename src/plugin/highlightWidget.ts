@@ -38,7 +38,6 @@ export class HighlightWidget extends WidgetType {
 	}
 
 	ignoreEvent(event: Event): boolean {
-		// Allow clicks, typing inside the editable title input, and hover inside the popover
 		const target = event.target as HTMLElement | null;
 		return Boolean(target?.closest(".mc-nlp-popover"));
 	}
@@ -48,22 +47,25 @@ export class HighlightWidget extends WidgetType {
 		host.addClass("mc-nlp-widget");
 		host.dataset.eventUuid = this.eventDetails.uuid;
 
-		const pill = host.createSpan({
-			cls: "mc-nlp-anchor",
-			text: this.anchorText,
-		});
-		pill.setAttr("title", `${this.eventDetails.title} (${this.eventDetails.dateString})`);
+		const anchor = host.createSpan({cls: "mc-nlp-anchor", text: this.anchorText});
+		anchor.setAttr("tabindex", "0");
+		anchor.setAttr("title", `${this.eventDetails.title} · ${this.eventDetails.dateString}`);
 
 		const popover = host.createDiv({cls: "mc-nlp-popover"});
 		popover.setAttr("role", "dialog");
 		popover.setAttr("aria-label", "Detected calendar event");
 
-		// Editable title row
-		const titleRow = popover.createDiv({cls: "mc-nlp-row mc-nlp-title-row"});
-		const titleIcon = titleRow.createSpan({cls: "mc-nlp-icon"});
-		setIcon(titleIcon, "calendar-plus");
+		const positionPopover = () => {
+			const rect = anchor.getBoundingClientRect();
+			const spaceBelow = window.innerHeight - rect.bottom;
+			popover.toggleClass("is-above", spaceBelow < 160 && rect.top > 160);
+			popover.toggleClass("is-align-right", window.innerWidth - rect.left < 280);
+		};
+		host.addEventListener("mouseenter", positionPopover);
+		host.addEventListener("focusin", positionPopover);
 
-		const titleInput = titleRow.createEl("input", {
+		// Editable event title (primary visual focus)
+		const titleInput = popover.createEl("input", {
 			cls: "mc-nlp-title-input",
 			attr: {
 				type: "text",
@@ -73,35 +75,24 @@ export class HighlightWidget extends WidgetType {
 		});
 		titleInput.value = this.eventDetails.title;
 
-		// Date row
-		const dateRow = popover.createDiv({cls: "mc-nlp-row"});
-		const dateIcon = dateRow.createSpan({cls: "mc-nlp-icon"});
-		setIcon(dateIcon, "calendar");
-		dateRow.createSpan({cls: "mc-nlp-meta", text: this.eventDetails.dateString});
+		// Single compact schedule row: date + time / all-day
+		const metaStrip = popover.createDiv({cls: "mc-nlp-meta-strip"});
 
-		// Time or All-day row
-		const timeRow = popover.createDiv({cls: "mc-nlp-row"});
-		const timeIcon = timeRow.createSpan({cls: "mc-nlp-icon"});
+		const dateChip = metaStrip.createSpan({cls: "mc-nlp-meta-item"});
+		const dateIcon = dateChip.createSpan({cls: "mc-nlp-icon", attr: {"aria-hidden": "true"}});
+		setIcon(dateIcon, "calendar");
+		dateChip.createSpan({cls: "mc-nlp-meta", text: this.eventDetails.dateString});
+
+		const timeChip = metaStrip.createSpan({cls: "mc-nlp-meta-item"});
+		const timeIcon = timeChip.createSpan({cls: "mc-nlp-icon", attr: {"aria-hidden": "true"}});
 		setIcon(timeIcon, "clock");
-		timeRow.createSpan({
+		timeChip.createSpan({
 			cls: "mc-nlp-meta",
 			text: this.eventDetails.allDay ? "All day" : this.eventDetails.timeString,
 		});
 
 		// Actions row
 		const actions = popover.createDiv({cls: "mc-nlp-actions"});
-
-		const syncBtn = actions.createEl("button", {
-			cls: "mc-nlp-btn is-primary",
-			text: "Sync",
-			attr: {type: "button"},
-		});
-		syncBtn.addEventListener("mousedown", e => e.preventDefault());
-		syncBtn.addEventListener("click", e => {
-			e.preventDefault();
-			e.stopPropagation();
-			this.actionCallback(true, titleInput.value.trim() || this.eventDetails.title);
-		});
 
 		const ignoreBtn = actions.createEl("button", {
 			cls: "mc-nlp-btn",
@@ -115,11 +106,28 @@ export class HighlightWidget extends WidgetType {
 			this.actionCallback(false, titleInput.value.trim() || this.eventDetails.title);
 		});
 
+		const syncBtn = actions.createEl("button", {
+			cls: "mc-nlp-btn is-primary",
+			attr: {type: "button"},
+		});
+		const syncIcon = syncBtn.createSpan({cls: "mc-nlp-btn-icon", attr: {"aria-hidden": "true"}});
+		setIcon(syncIcon, "check");
+		syncBtn.createSpan({text: "Sync"});
+		syncBtn.addEventListener("mousedown", e => e.preventDefault());
+		syncBtn.addEventListener("click", e => {
+			e.preventDefault();
+			e.stopPropagation();
+			this.actionCallback(true, titleInput.value.trim() || this.eventDetails.title);
+		});
+
 		titleInput.addEventListener("keydown", e => {
 			if (e.key === "Enter") {
 				e.preventDefault();
 				e.stopPropagation();
 				this.actionCallback(true, titleInput.value.trim() || this.eventDetails.title);
+			} else if (e.key === "Escape") {
+				e.preventDefault();
+				titleInput.blur();
 			}
 		});
 

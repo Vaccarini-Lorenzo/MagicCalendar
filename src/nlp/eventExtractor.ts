@@ -15,6 +15,7 @@ export interface EventExtractionResult {
 	confidence: number;
 	clauseStart: number;
 	clauseEnd: number;
+	titleSpans: Array<{index: number; endIndex: number}>;
 }
 
 const SENSITIVITY_THRESHOLD: Record<DetectionSensitivity, number> = {
@@ -203,6 +204,56 @@ export function extractCustomSymbolTitle(text: string, customSymbol: string): {t
 	return title ? {title, index: first} : null;
 }
 
+function findTitleSpansInClause(
+	clause: ClauseSpan,
+	anchor: TemporalAnchor,
+	title: string
+): Array<{index: number; endIndex: number}> {
+	const localAnchors = anchor.spans
+		.map(s => ({start: Math.max(0, s.index - clause.startOffset), end: Math.min(clause.text.length, s.endIndex - clause.startOffset)}))
+		.filter(s => s.start < s.end)
+		.sort((a, b) => a.start - b.start);
+	const overlapsAnchor = (start: number, end: number) => localAnchors.some(a => start < a.end && end > a.start);
+
+	const lowerTitle = title.toLowerCase();
+	if (lowerTitle.length >= 2) {
+		const idx = clause.text.toLowerCase().indexOf(lowerTitle);
+		if (idx !== -1 && !overlapsAnchor(idx, idx + lowerTitle.length)) {
+			return [{index: clause.startOffset + idx, endIndex: clause.startOffset + idx + lowerTitle.length}];
+		}
+	}
+
+	const words = lowerTitle.match(/[a-z0-9']+/gi) ?? [];
+	const hits: Array<{start: number; end: number}> = [];
+	let searchFrom = 0;
+	for (const word of words) {
+		const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const re = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "gi");
+		re.lastIndex = searchFrom;
+		let m: RegExpExecArray | null;
+		while ((m = re.exec(clause.text)) !== null) {
+			if (!overlapsAnchor(m.index, m.index + m[0].length)) {
+				hits.push({start: m.index, end: m.index + m[0].length});
+				searchFrom = m.index + m[0].length;
+				break;
+			}
+		}
+	}
+	if (hits.length === 0) return [];
+
+	const merged = [hits[0]];
+	for (let i = 1; i < hits.length; i++) {
+		const prev = merged[merged.length - 1];
+		const gap = clause.text.slice(prev.end, hits[i].start);
+		if (!overlapsAnchor(prev.end, hits[i].start) && /^[\s,.:;\-–—'"()[\]*_~]+$/.test(gap)) {
+			prev.end = hits[i].end;
+		} else {
+			merged.push({...hits[i]});
+		}
+	}
+	return merged.map(m => ({index: clause.startOffset + m.start, endIndex: clause.startOffset + m.end}));
+}
+
 export function extractEventFromClause(
 	cleanText: string,
 	anchor: TemporalAnchor,
@@ -214,11 +265,13 @@ export function extractEventFromClause(
 	if (customSymbol) {
 		const custom = extractCustomSymbolTitle(cleanText, customSymbol);
 		if (custom) {
+			const titleStart = custom.index + customSymbol.length;
 			return {
 				title: custom.title,
 				confidence: 10,
 				clauseStart: custom.index,
 				clauseEnd: custom.index + custom.title.length + customSymbol.length * 2,
+				titleSpans: [{index: titleStart, endIndex: titleStart + custom.title.length}],
 			};
 		}
 	}
@@ -242,5 +295,6 @@ export function extractEventFromClause(
 		confidence,
 		clauseStart: clause.startOffset,
 		clauseEnd: clause.endOffset,
+		titleSpans: findTitleSpansInClause(clause, anchor, title),
 	};
 }

@@ -94,11 +94,21 @@ class NLPPlugin implements PluginValue {
 					(selection.to >= from && selection.to <= to) ||
 					(selection.from <= from && selection.to >= to);
 
-				if (range.type !== "anchor" || cursorOverlaps) {
+				if (range.type === "title") {
 					builder.add(
 						from,
 						to,
-						Decoration.mark({class: range.type === "anchor" ? "mc-nlp-editing-mark" : "mc-nlp-secondary-mark"})
+						Decoration.mark({
+							class: cursorOverlaps ? "mc-nlp-title-mark is-editing" : "mc-nlp-title-mark",
+						})
+					);
+				} else if (range.type === "temporal" || cursorOverlaps) {
+					builder.add(
+						from,
+						to,
+						Decoration.mark({
+							class: range.type === "anchor" ? "mc-nlp-editing-mark" : "mc-nlp-temporal-mark",
+						})
 					);
 				} else {
 					const matchedEvent = matched.event;

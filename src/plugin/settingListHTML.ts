@@ -1,43 +1,62 @@
-import {setIcon, Setting} from "obsidian";
+import {setIcon} from "obsidian";
 
-export class settingListHTML extends Setting {
-	containerEl: HTMLElement;
-	elements: string[];
-	listContainer: HTMLElement;
-	maxLength?: number;
-	deleteCallback: (pattern: string) => void;
+export class settingListHTML {
+	private readonly containerEl: HTMLElement;
+	private readonly elements: string[];
+	private readonly listContainer: HTMLElement;
+	private readonly maxLength?: number;
+	private readonly deleteCallback: (pattern: string) => void;
 
-	constructor(containerEl: HTMLElement, deleteCallback :(pattern: string) => void, elements: string[], maxLength?: number) {
-		super(containerEl);
+	constructor(
+		containerEl: HTMLElement,
+		deleteCallback: (pattern: string) => void,
+		elements: string[],
+		maxLength?: number
+	) {
 		this.containerEl = containerEl;
 		this.elements = elements;
 		this.deleteCallback = deleteCallback;
-		this.listContainer = this.containerEl.createEl("div", { cls: "magicCalendarSettingListContainer" });
 		this.maxLength = maxLength;
+		this.listContainer = this.containerEl.createDiv({cls: "mc-pattern-list"});
 	}
 
-	build(){
+	build(): void {
 		this.listContainer.empty();
-		if (!this.elements) return;
-		this.elements.forEach(element => {
-			this.createListElement(element)
+		if (!this.elements || this.elements.length === 0) {
+			this.listContainer.createDiv({
+				cls: "mc-pattern-empty",
+				text: "No banned patterns configured.",
+			});
+			return;
+		}
+
+		for (const pattern of this.elements) {
+			this.createChip(pattern);
+		}
+	}
+
+	private createChip(pattern: string): void {
+		const chip = this.listContainer.createDiv({cls: "mc-pattern-chip"});
+		chip.createSpan({cls: "mc-pattern-chip-text", text: pattern});
+
+		const removeBtn = chip.createEl("button", {
+			cls: "mc-pattern-chip-remove clickable-icon",
+			attr: {
+				type: "button",
+				"aria-label": `Remove pattern ${pattern}`,
+				title: `Remove "${pattern}"`,
+			},
+		});
+		setIcon(removeBtn, "x");
+		removeBtn.addEventListener("click", () => {
+			this.elements.remove(pattern);
+			this.build();
+			this.deleteCallback(pattern);
 		});
 	}
 
-	createListElement(element: string){
-		const listItem = this.listContainer.createEl("div", { cls: "magicCalendarSettingListItem" });
-		const itemText = listItem.createEl("span", { cls: "magicCalendarSettingListText" });
-		itemText.setText(element);
-		const trashIcon = listItem.createEl("span", { cls: "magicCalendarSettingListDeleteIcon" });
-		setIcon(trashIcon, "trash-2");
-		trashIcon.onClickEvent(() => {
-			this.elements.remove(element);
-			this.build();
-			this.deleteCallback(element);
-		})
-	}
-
-	append(bannedPattern: string) {
+	append(bannedPattern: string): void {
+		if (this.elements.includes(bannedPattern)) return;
 		if (this.maxLength && this.elements.length >= this.maxLength) this.elements.pop();
 		this.elements.unshift(bannedPattern);
 		this.build();

@@ -1,177 +1,620 @@
-/* SETTINGS */
+/* ==========================================================================
+   SHARED BUTTONS & STATUS PILLS (Modal + Settings)
+   ========================================================================== */
 
-.magicCalendarServiceProviderRow {
-	width: 100%;
-	max-width: 560px;
-	display: grid;
-	grid-template-columns: repeat(3, minmax(120px, 150px));
-	gap: 16px;
+.mc-btn.mc-btn {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
 	justify-content: center;
-	align-self: center;
+	gap: 6px;
+	height: auto;
+	padding: 7px 14px;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-family: var(--font-interface);
+	font-size: 0.82rem;
+	font-weight: 550;
+	line-height: 1.25;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.magicCalendarServiceIcon {
-	width: 64px;
-	height: 64px;
-	margin-bottom: 10px;
+.mc-btn.mc-btn:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+	box-shadow: none;
 }
 
-.magicCalendarServiceProviderButton {
-	position: relative;
-	align-self: center;
-	height: 140px;
-	width: 140px;
-	background: #fff;
-	color: #111;
-	border-radius: 16px;
-	box-shadow: 0 5px 10px 0 rgba(0, 0, 0, 0.35);
+.mc-btn.mc-btn:focus-visible,
+.mc-provider-row:focus-visible,
+.mc-modal-back-btn:focus-visible,
+.mc-pattern-chip-remove:focus-visible,
+.mc-nlp-anchor:focus-visible,
+.mc-nlp-btn:focus-visible {
+	outline: 2px solid color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+	outline-offset: 2px;
+}
+
+.mc-btn.mc-btn-primary {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: 600;
+}
+
+.mc-btn.mc-btn-primary:hover {
+	background: var(--interactive-accent-hover, var(--interactive-accent));
+	border-color: var(--interactive-accent-hover, var(--interactive-accent));
+}
+
+.mc-btn.mc-btn-danger {
+	color: var(--text-error);
+	border-color: color-mix(in srgb, var(--text-error) 38%, var(--background-modifier-border));
+	background: color-mix(in srgb, var(--text-error) 6%, transparent);
+}
+
+.mc-btn.mc-btn-danger:hover {
+	background: color-mix(in srgb, var(--text-error) 14%, transparent);
+	border-color: var(--text-error);
+}
+
+.mc-status-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 9px;
+	border-radius: 999px;
+	font-size: 0.74rem;
+	font-weight: 600;
+	line-height: 1.35;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-muted);
+}
+
+.mc-status-pill.is-connected {
+	color: var(--color-green);
+	background: color-mix(in srgb, var(--color-green) 12%, transparent);
+	border-color: color-mix(in srgb, var(--color-green) 36%, transparent);
+}
+
+.mc-status-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
+}
+
+/* ==========================================================================
+   STATUS & CONNECTION MODAL — Swiss Architectural Desk Planner
+   ========================================================================== */
+
+.modal.mc-status-modal {
+	width: 416px;
+	max-width: min(92vw, 440px);
+	padding: 0;
+}
+
+.modal.mc-status-modal .modal-content.mc-modal-shell {
+	margin: 0;
+	padding: 20px 22px 22px;
 	display: flex;
 	flex-direction: column;
+	gap: 14px;
+	font-family: var(--font-interface);
+	color: var(--text-normal);
+}
+
+.mc-modal-header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding-right: 26px;
+}
+
+.mc-modal-back-btn.mc-modal-back-btn {
+	flex-shrink: 0;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	cursor: pointer;
-	transition: transform .25s ease;
+	box-shadow: none;
+	transition: background-color 140ms ease, color 140ms ease;
 }
 
-.magicCalendarServiceProviderLabel {
-	font-weight: 600;
-	font-size: 0.9rem;
-	color: #111;
+.mc-modal-back-btn.mc-modal-back-btn svg {
+	width: 14px;
+	height: 14px;
 }
 
-.magicCalendarServiceProviderButton:hover {
-	transform: scale(1.05);
+.mc-modal-back-btn.mc-modal-back-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
 }
 
-.magicCalendarModalSize {
-	width: 600px;
-	min-height: 300px;
-	position: relative;
-	left: 0;
-	right: 0;
-	top: 0;
-	bottom: 0;
-	margin: auto;
-	max-width: 100%;
-	max-height: 100%;
-	overflow: auto;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	text-align: center;
-}
-
-.magicCalendarTitleFlexBox{
-	align-items: center;
-	display: flex;
-	justify-content: space-between;
-	margin: 0 auto;
-	width: 100%;
-}
-
-.magicCalendarGoBackButton {
-	justify-content: flex-start;
-	align-self: flex-start;
+.mc-modal-title {
 	margin: 0;
-	padding: 0;
-	transform: translate(-5%, 35%);
+	font-size: 1rem;
+	font-weight: 650;
+	line-height: 1.25;
+	letter-spacing: -0.015em;
+	color: var(--text-normal);
 }
 
-.magicCalendarSettingTitle {
-	margin: 10px 0 50px 0;
-}
-
-.magicCalendarSetting {
-	width: 100%;
-	align-self: flex-start;
-	padding: 5px;
-}
-
-.magicCalendarLoggedInSummaryRow {
-	width: 70%;
-	display: grid;
-	grid-template-columns: auto auto;
-	justify-content: flex-start;
-	text-align: left;
-}
-
-.magicCalendarSettingListContainer {
-	max-height: 200px;
-	overflow-y: scroll;
-	border-radius: 5px;
-	float: right; /* This aligns the container to the right */
-	border: none; /* This removes the border */
-	width: 100%;
-	display: block;
+.mc-modal-body {
+	display: flex;
 	flex-direction: column;
+	gap: 12px;
 }
 
-.magicCalendarSettingListContainer::-webkit-scrollbar {
-	width: 0.5em; /* Adjust as needed */
+.mc-modal-hint {
+	font-size: 0.78rem;
+	line-height: 1.4;
+	color: var(--text-muted);
 }
 
-.magicCalendarSettingListContainer::-webkit-scrollbar-thumb {
-	background-color: #ccc; /* Adjust the color as needed */
-	border-radius: 4px;
+.mc-modal-link {
+	color: var(--text-accent);
+	text-decoration: none;
 }
 
-.magicCalendarSettingListItem {
+.mc-modal-link:hover {
+	text-decoration: underline;
+}
+
+.mc-provider-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 4px;
+	border-radius: 10px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.mc-provider-row.mc-provider-row {
+	appearance: none;
 	display: flex;
 	align-items: center;
-	margin: 10px 0;
-}
-
-.magicCalendarSettingListText {
-	text-align: right;
-	display: block;
+	gap: 12px;
 	width: 100%;
+	height: auto;
+	padding: 10px 10px;
+	border: 1px solid transparent;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--text-normal);
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.magicCalendarSettingListDeleteIcon {
-	width: 45px;
-	padding: 10px;
+.mc-provider-row.mc-provider-row:hover {
+	background: var(--background-modifier-hover);
+	box-shadow: none;
 }
 
+.mc-provider-row.mc-provider-row:focus {
+	box-shadow: none;
+}
 
+.mc-provider-row.mc-provider-row:focus-visible {
+	outline: none;
+	background: var(--background-modifier-hover);
+	border-color: color-mix(in srgb, var(--interactive-accent) 65%, transparent);
+	box-shadow: none;
+}
 
+.mc-provider-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 7px;
+	background: var(--background-primary);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+	color: var(--text-normal);
+	flex-shrink: 0;
+}
 
-/* NLP EDITOR HIGHLIGHT & POPOVER — Theme-Native */
+.mc-provider-icon svg {
+	width: 17px;
+	height: 17px;
+}
+
+.mc-provider-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mc-provider-label {
+	font-size: 0.86rem;
+	font-weight: 600;
+	color: var(--text-normal);
+	line-height: 1.25;
+}
+
+.mc-provider-hint {
+	font-size: 0.74rem;
+	color: var(--text-muted);
+	line-height: 1.3;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mc-provider-chevron {
+	display: inline-flex;
+	color: var(--text-faint);
+	flex-shrink: 0;
+	transition: color 140ms ease, transform 140ms ease;
+}
+
+.mc-provider-chevron svg {
+	width: 15px;
+	height: 15px;
+}
+
+.mc-provider-row:hover .mc-provider-chevron {
+	color: var(--text-normal);
+	transform: translateX(2px);
+}
+
+.mc-modal-footnote {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.73rem;
+	color: var(--text-faint);
+	padding-left: 2px;
+}
+
+.mc-modal-footnote-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.mc-modal-footnote-icon svg {
+	width: 12px;
+	height: 12px;
+}
+
+.mc-modal-form {
+	display: flex;
+	flex-direction: column;
+	gap: 11px;
+}
+
+.mc-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.mc-field-label {
+	font-size: 0.76rem;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.mc-field-input.mc-field-input {
+	width: 100%;
+	height: 34px;
+	padding: 0 10px;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-family: var(--font-interface);
+	font-size: 0.82rem;
+	line-height: 1.3;
+	transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mc-field-input.mc-field-input:focus {
+	outline: none;
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 26%, transparent);
+}
+
+.mc-modal-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	padding-top: 8px;
+}
+
+.mc-modal-state {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 13px 14px;
+	border-radius: 7px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.mc-modal-spinner {
+	display: inline-flex;
+	color: var(--interactive-accent);
+	flex-shrink: 0;
+}
+
+.mc-modal-spinner svg {
+	width: 16px;
+	height: 16px;
+	animation: mc-spin 0.9s linear infinite;
+}
+
+.mc-modal-state-text {
+	margin: 0;
+	font-size: 0.82rem;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+
+.mc-modal-alert {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	padding: 11px 13px;
+	border-radius: 7px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.mc-modal-alert.is-error {
+	border-color: color-mix(in srgb, var(--text-error) 38%, transparent);
+	background: color-mix(in srgb, var(--text-error) 8%, var(--background-secondary));
+}
+
+.mc-modal-alert-icon {
+	display: inline-flex;
+	color: var(--text-error);
+	margin-top: 1px;
+	flex-shrink: 0;
+}
+
+.mc-modal-alert-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.mc-modal-alert-msg {
+	margin: 0;
+	font-size: 0.82rem;
+	font-weight: 500;
+	color: var(--text-normal);
+	line-height: 1.4;
+}
+
+.mc-status-ledger {
+	display: flex;
+	flex-direction: column;
+	border-radius: 7px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	overflow: hidden;
+}
+
+.mc-status-ledger-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 14px;
+	border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+	font-size: 0.84rem;
+}
+
+.mc-status-ledger-row:last-child {
+	border-bottom: none;
+}
+
+.mc-status-ledger-key {
+	color: var(--text-muted);
+	font-weight: 500;
+}
+
+.mc-status-ledger-val {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+/* ==========================================================================
+   SETTINGS TAB — Status Banner & Banned Pattern Chips
+   ========================================================================== */
+
+.mc-settings-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 16px;
+	padding: 14px 16px;
+	margin-bottom: 18px;
+	border-radius: 10px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.mc-settings-banner-info {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	min-width: 0;
+}
+
+.mc-settings-banner-title-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.mc-settings-banner-provider {
+	font-size: 0.9rem;
+	font-weight: 650;
+	color: var(--text-normal);
+}
+
+.mc-settings-banner-desc {
+	font-size: 0.8rem;
+	color: var(--text-muted);
+	line-height: 1.4;
+}
+
+.mc-pattern-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 4px 0 14px;
+}
+
+.mc-pattern-empty {
+	font-size: 0.78rem;
+	color: var(--text-faint);
+	padding: 2px 0;
+}
+
+.mc-pattern-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 6px 3px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: 0.78rem;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.mc-pattern-chip-text {
+	font-family: var(--font-monospace);
+	font-size: 0.74rem;
+}
+
+.mc-pattern-chip-remove.mc-pattern-chip-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.mc-pattern-chip-remove.mc-pattern-chip-remove:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-error);
+}
+
+.mc-pattern-chip-remove svg {
+	width: 12px;
+	height: 12px;
+}
+
+.mc-setting-inline-icon {
+	display: inline-flex;
+	align-items: center;
+	vertical-align: middle;
+	margin-right: 6px;
+	color: var(--text-muted);
+}
+
+.mc-setting-inline-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
+/* ==========================================================================
+   NLP EDITOR HIGHLIGHT & POPOVER — Zero-Shift Native Inline Flow
+   Date/time anchors = accent capsule underline; event title = subtle neutral/cobalt underline
+   ========================================================================== */
 
 .mc-nlp-editing-mark {
 	border-bottom: 1.5px dashed var(--interactive-accent);
-	border-radius: 2px;
-	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+	padding: 0 2px;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 
-.mc-nlp-secondary-mark {
-	padding: 1px 4px;
+.mc-nlp-temporal-mark {
+	padding: 0 2px;
 	border-radius: 4px;
-	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
-	border-bottom: 1px solid color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+	background: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
+	border-bottom: 1.5px solid color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+.mc-nlp-title-mark {
+	text-decoration-line: underline;
+	text-decoration-style: dotted;
+	text-decoration-color: var(--text-muted);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 4px;
+	border-radius: 4px;
+	transition: text-decoration-color 140ms ease, background-color 140ms ease;
+}
+
+.mc-nlp-title-mark.is-editing {
+	text-decoration-color: var(--text-normal);
 }
 
 .mc-nlp-widget {
 	position: relative;
-	display: inline-flex;
-	align-items: baseline;
-	vertical-align: baseline;
+	display: inline;
+	font: inherit;
+	line-height: inherit;
 }
 
 .mc-nlp-anchor {
 	display: inline;
-	padding: 1px 6px;
-	border-radius: 5px;
-	background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
-	border: 1px solid color-mix(in srgb, var(--interactive-accent) 36%, transparent);
-	color: var(--text-normal);
+	font: inherit;
+	line-height: inherit;
+	padding: 0 2px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
+	border-bottom: 1.5px solid color-mix(in srgb, var(--interactive-accent) 65%, transparent);
+	color: inherit;
 	cursor: pointer;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 	transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .mc-nlp-widget:hover .mc-nlp-anchor,
 .mc-nlp-widget:focus-within .mc-nlp-anchor {
-	background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
-	border-color: var(--interactive-accent);
+	background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+	border-bottom-color: var(--interactive-accent);
 }
 
 .mc-nlp-popover {
@@ -179,28 +622,41 @@
 	top: calc(100% + 6px);
 	left: 0;
 	z-index: 40;
-	min-width: 248px;
-	max-width: 320px;
-	padding: 10px 12px;
-	border-radius: 8px;
+	width: 304px;
+	max-width: min(340px, 88vw);
+	padding: 10px 11px;
+	border-radius: 7px;
 	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
 	color: var(--text-normal);
 	font-family: var(--font-interface);
-	font-size: 0.82rem;
+	font-size: 13px;
+	font-weight: 400;
 	line-height: 1.35;
+	white-space: normal;
 	display: flex;
 	flex-direction: column;
-	gap: 7px;
+	gap: 8px;
 	opacity: 0;
 	visibility: hidden;
 	pointer-events: none;
 	transform: translateY(-2px);
-	transition: opacity 150ms ease, transform 150ms ease, visibility 150ms ease;
-	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+	transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+	box-shadow: var(--shadow-s);
 }
 
-/* Invisible hover bridge so pointer moving from anchor pill into popover doesn't close it */
+.mc-nlp-popover.is-above {
+	top: auto;
+	bottom: calc(100% + 6px);
+	transform: translateY(2px);
+}
+
+.mc-nlp-popover.is-align-right {
+	left: auto;
+	right: 0;
+}
+
+/* Invisible hover bridge so pointer moving from anchor into popover doesn't close it */
 .mc-nlp-popover::before {
 	content: "";
 	position: absolute;
@@ -208,6 +664,11 @@
 	left: 0;
 	right: 0;
 	height: 8px;
+}
+
+.mc-nlp-popover.is-above::before {
+	top: auto;
+	bottom: -8px;
 }
 
 .mc-nlp-widget:hover .mc-nlp-popover,
@@ -218,48 +679,58 @@
 	transform: translateY(0);
 }
 
-.mc-nlp-row {
+.mc-nlp-popover input.mc-nlp-title-input {
+	width: 100%;
+	height: 30px;
+	padding: 0 8px;
+	border-radius: 5px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-family: var(--font-interface);
+	font-size: 13.5px;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+.mc-nlp-popover input.mc-nlp-title-input:focus {
+	outline: none;
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 26%, transparent);
+}
+
+.mc-nlp-meta-strip {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	min-width: 0;
+	gap: 12px;
+	padding: 0 2px;
+	flex-wrap: nowrap;
+}
+
+.mc-nlp-meta-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
 }
 
 .mc-nlp-icon {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--text-muted);
+	color: var(--text-faint);
 	flex-shrink: 0;
 }
 
 .mc-nlp-icon svg {
-	width: 14px;
-	height: 14px;
-}
-
-.mc-nlp-title-input {
-	flex: 1 1 auto;
-	min-width: 0;
-	width: 100%;
-	padding: 4px 7px;
-	border-radius: 5px;
-	border: 1px solid var(--background-modifier-border);
-	background: var(--background-primary);
-	color: var(--text-normal);
-	font-size: 0.82rem;
-	font-weight: 550;
-}
-
-.mc-nlp-title-input:focus {
-	outline: none;
-	border-color: var(--interactive-accent);
-	box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+	width: 12px;
+	height: 12px;
 }
 
 .mc-nlp-meta {
 	font-variant-numeric: tabular-nums;
-	font-size: 0.78rem;
+	font-size: 11.5px;
+	font-weight: 500;
 	color: var(--text-muted);
 }
 
@@ -268,36 +739,52 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: 6px;
-	padding-top: 4px;
-	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+	padding-top: 7px;
+	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
 }
 
-.mc-nlp-btn.mc-nlp-btn {
+.mc-nlp-popover button.mc-nlp-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 	font-family: var(--font-interface);
-	font-size: 0.76rem;
+	font-size: 12px;
 	font-weight: 600;
-	padding: 4px 10px;
-	height: auto;
+	height: 26px;
+	padding: 0 10px;
 	border-radius: 5px;
 	border: 1px solid var(--background-modifier-border);
 	background: var(--background-primary);
 	color: var(--text-normal);
 	box-shadow: none;
 	cursor: pointer;
+	transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.mc-nlp-btn.mc-nlp-btn:hover {
+.mc-nlp-btn-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.mc-nlp-btn-icon svg {
+	width: 12px;
+	height: 12px;
+}
+
+.mc-nlp-popover button.mc-nlp-btn:hover {
 	background: var(--background-modifier-hover);
+	box-shadow: none;
 }
 
-.mc-nlp-btn.mc-nlp-btn.is-primary {
+.mc-nlp-popover button.mc-nlp-btn.is-primary {
 	background: var(--interactive-accent);
 	border-color: var(--interactive-accent);
 	color: var(--text-on-accent);
 }
 
-.mc-nlp-btn.mc-nlp-btn.is-primary:hover {
-	filter: brightness(1.06);
+.mc-nlp-popover button.mc-nlp-btn.is-primary:hover {
+	background: var(--interactive-accent-hover, var(--interactive-accent));
+	border-color: var(--interactive-accent-hover, var(--interactive-accent));
 }
 
 
