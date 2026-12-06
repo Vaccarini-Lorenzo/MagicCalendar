@@ -30,6 +30,10 @@ class EventController {
 		this._cloudController = cloudController;
 	}
 
+	hasCloudController(): boolean {
+		return this._cloudController !== undefined;
+	}
+
 	injectCloudControllerFactory(cloudEventFactory: CloudEventFactory) {
 		this._cloudEventFactory = cloudEventFactory;
 	}
@@ -153,19 +157,25 @@ class EventController {
 		return cloudEvents;
 	}
 
-	async updateCloudEvent(cloudEvent: CloudEvent, updateMap: Map<string, string>) {
+	async updateCloudEvent(cloudEvent: CloudEvent, updateMap: Map<string, string>): Promise<boolean> {
 		if (!this._cloudController) {
 			new Notice("Please select your calendar provider first!");
-			return;
+			return false;
 		}
 		this._cloudEventFactory.updateCloudEvent(cloudEvent, updateMap);
-		this._cloudController.updateEvent(cloudEvent).then(status => {
-			if (status) new Notice("The event has been synchronized.");
-			else new Notice("Could not update the event. Enable debug mode in settings for details.");
-		}).catch(err => {
+		try {
+			const status = await this._cloudController.updateEvent(cloudEvent);
+			if (status) {
+				new Notice("The event has been synchronized.");
+				return true;
+			}
+			new Notice("Could not update the event. Enable debug mode in settings for details.");
+			return false;
+		} catch (err) {
 			logger.error("Error updating event in calendar provider", err);
 			new Notice("Could not update the event. Enable debug mode in settings for details.");
-		});
+			return false;
+		}
 	}
 }
 

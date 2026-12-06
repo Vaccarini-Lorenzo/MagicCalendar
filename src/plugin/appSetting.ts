@@ -1,6 +1,7 @@
 import {App, PluginSettingTab, Setting, TextComponent} from "obsidian";
 import MagicCalendar from "./main";
 import {CalendarProvider, getProviderLabel} from "../model/cloudCalendar/calendarProvider";
+import {CalendarViewMode} from "../model/calendarViewQuery";
 import {CalendarInfo} from "../controllers/cloudController";
 import {settingListHTML} from "./settingListHTML";
 
@@ -8,6 +9,7 @@ export interface SettingInterface {
 	tz: string;
 	calendar: string;
 	calendarProvider: CalendarProvider;
+	defaultView: CalendarViewMode;
 	bannedPatterns: string[];
 	customSymbol: string;
 	syncIntervalMinutes: number;
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: SettingInterface = {
 	tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
 	calendar: "none",
 	calendarProvider: CalendarProvider.NOT_SELECTED,
+	defaultView: "agenda",
 	bannedPatterns: [],
 	customSymbol: "",
 	syncIntervalMinutes: 5,
@@ -80,6 +83,20 @@ export class AppSetting extends PluginSettingTab {
 					});
 				});
 		}
+
+		new Setting(containerEl)
+			.setName("Default inline calendar view")
+			.setDesc("Layout used when a magic-calendar block does not specify a view option.")
+			.addDropdown(dropdown => {
+				dropdown.addOption("agenda", "Agenda (list by day)");
+				dropdown.addOption("vertical", "Vertical (days as columns)");
+				dropdown.addOption("timeline", "Timeline (compact horizontal)");
+				dropdown.setValue(this.plugin.settings.defaultView ?? "agenda");
+				dropdown.onChange(async value => {
+					this.plugin.settings.defaultView = value as CalendarViewMode;
+					await this.plugin.updateSettings();
+				});
+			});
 
 		new Setting(containerEl)
 			.setName("Time zone")
