@@ -82,6 +82,7 @@ export function createIsolatedVaultWorkspace() {
 			"# MagicCalendar E2E Test",
 			"",
 			"I have a team meeting on 2026/05/12 from 14:00 to 15:00.",
+			"The second of october I have a meeting with Riccardo and with Maria from 4PM to 6PM",
 			"- [ ] Dentist appointment with Dr. Priya on 2026-05-13 at 16:00",
 			"We discussed the old roadmap on 2024-01-10.",
 			"- [x] Completed task on 2026-05-13 at 10:00",

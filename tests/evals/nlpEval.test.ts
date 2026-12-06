@@ -11,7 +11,7 @@ function fmtDate(d: Date): string {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-describe("NLP Event Recognition Evaluation Suite (98 cases)", () => {
+describe("NLP Event Recognition Evaluation Suite (136 cases)", () => {
 	nlpController.init();
 
 	it("achieves high precision, recall, title, date, time, and all-day accuracy across all eval categories", () => {

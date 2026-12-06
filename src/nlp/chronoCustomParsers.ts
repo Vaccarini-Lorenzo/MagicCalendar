@@ -15,6 +15,16 @@ const MONTH_MAP: Record<string, number> = {
 	dec: 12, december: 12,
 };
 
+const WEEKDAY_MAP: Record<string, number> = {
+	sun: 0, sunday: 0,
+	mon: 1, monday: 1,
+	tue: 2, tues: 2, tuesday: 2,
+	wed: 3, wednesday: 3,
+	thu: 4, thur: 4, thurs: 4, thursday: 4,
+	fri: 5, friday: 5,
+	sat: 6, saturday: 6,
+};
+
 const ORDINAL_WORD_MAP: Record<string, number> = {
 	first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7,
 	eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12, thirteenth: 13,
@@ -28,12 +38,18 @@ const ORDINAL_WORD_MAP: Record<string, number> = {
 };
 
 const MONTH_PATTERN = Object.keys(MONTH_MAP).join("|");
+const WEEKDAY_PATTERN = Object.keys(WEEKDAY_MAP).join("|");
 const ORDINAL_WORDS_PATTERN = Object.keys(ORDINAL_WORD_MAP)
 	.sort((a, b) => b.length - a.length)
 	.join("|");
 
 const MONTH_THE_ORDINAL_RE = new RegExp(
 	`\\b(${MONTH_PATTERN})\\s+the\\s+(?:(\\d{1,2})(?:st|nd|rd|th)|(${ORDINAL_WORDS_PATTERN}))(?:\\s*,?\\s*(\\d{4}))?\\b`,
+	"i"
+);
+
+const NEXT_WEEK_ON_WEEKDAY_RE = new RegExp(
+	`\\bnext\\s+week(?:\\s+on)?\\s+(${WEEKDAY_PATTERN})\\b`,
 	"i"
 );
 
@@ -56,6 +72,18 @@ function assignForwardYear(
 	comp.imply("year", year);
 }
 
+/**
+ * Computes the calendar date for a weekday in the ISO/Monday-first "next week" relative to refDate.
+ */
+function resolveWeekdayNextWeek(refDate: Date, targetWeekday: number): Date {
+	// Monday = 1 .. Sunday = 7
+	const refIso = refDate.getDay() === 0 ? 7 : refDate.getDay();
+	const targetIso = targetWeekday === 0 ? 7 : targetWeekday;
+	const daysToNextMonday = 8 - refIso;
+	const offsetDays = daysToNextMonday + (targetIso - 1);
+	return new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() + offsetDays);
+}
+
 export function createEnhancedChrono(): Chrono {
 	const chrono = casual.clone();
 
@@ -76,7 +104,23 @@ export function createEnhancedChrono(): Chrono {
 		},
 	});
 
-	// 2. "half past 3", "quarter past 10", "quarter to 5 pm"
+	// 2. "next week on Thursday" / "next week Tuesday" -> Thursday of next week (not +7d from today)
+	chrono.parsers.push({
+		pattern: () => NEXT_WEEK_ON_WEEKDAY_RE,
+		extract: (context, match) => {
+			const weekday = WEEKDAY_MAP[match[1].toLowerCase()];
+			if (weekday === undefined) return null;
+			const resolved = resolveWeekdayNextWeek(context.refDate, weekday);
+			const comp = context.createParsingComponents();
+			comp.assign("year", resolved.getFullYear());
+			comp.assign("month", resolved.getMonth() + 1);
+			comp.assign("day", resolved.getDate());
+			comp.assign("weekday", weekday);
+			return comp;
+		},
+	});
+
+	// 3. "half past 3", "quarter past 10", "quarter to 5 pm"
 	chrono.parsers.push({
 		pattern: () => SPOKEN_CLOCK_RE,
 		extract: (context, match) => {
@@ -106,15 +150,16 @@ export function createEnhancedChrono(): Chrono {
 		},
 	});
 
-	// 3. Refiner: merge "between <timeA> and <timeB>" into a single start..end time range
+	// 4. Refiner: merge "between <timeA> and <timeB>" & "in the afternoon/evening/morning" meridiem
 	chrono.refiners.push({
 		refine: (context, results: ParsingResult[]) => {
-			if (results.length < 2) return results;
-			const merged: ParsingResult[] = [];
+			const out: ParsingResult[] = [];
 
 			for (let i = 0; i < results.length; i++) {
 				const curr = results[i];
 				const next = results[i + 1];
+
+				// 4a. "between 2pm and 3:30pm"
 				if (
 					next &&
 					!curr.end &&
@@ -124,23 +169,56 @@ export function createEnhancedChrono(): Chrono {
 				) {
 					const betweenSlice = context.text.slice(curr.index + curr.text.length, next.index);
 					const prefixSlice = context.text.slice(0, curr.index);
-					if (/^\s+and\s+$/i.test(betweenSlice) && /\bbetween\s+$/i.test(prefixSlice)) {
-						const startIdx = curr.index - prefixSlice.match(/\bbetween\s+$/i)![0].length;
+					const betweenPrefix = prefixSlice.match(/\bbetween\s+$/i);
+					if (/^\s+and\s+$/i.test(betweenSlice) && betweenPrefix) {
+						const startIdx = curr.index - betweenPrefix[0].length;
 						const endIdx = next.index + next.text.length;
-						const combined = context.createParsingResult(
-							startIdx,
-							context.text.slice(startIdx, endIdx),
-							curr.start.clone(),
-							next.start.clone()
+						out.push(
+							context.createParsingResult(
+								startIdx,
+								context.text.slice(startIdx, endIdx),
+								curr.start.clone(),
+								next.start.clone()
+							)
 						);
-						merged.push(combined);
-						i++; // skip consumed next
+						i++;
 						continue;
 					}
 				}
-				merged.push(curr);
+
+				// 4b. "<time> in the afternoon / evening / morning" (e.g. "tomorrow at 3 o'clock in the afternoon" -> 15:00)
+				if (curr.start.isCertain("hour") && !curr.start.isCertain("meridiem")) {
+					const afterText = context.text.slice(curr.index + curr.text.length);
+					const podMatch = afterText.match(/^\s+in\s+the\s+(morning|afternoon|evening)\b/i);
+					if (podMatch) {
+						const pod = podMatch[1].toLowerCase();
+						const updatedStart = curr.start.clone();
+						const hr = updatedStart.get("hour") ?? 0;
+						if ((pod === "afternoon" || pod === "evening") && hr >= 1 && hr < 12) {
+							updatedStart.assign("hour", hr + 12);
+							updatedStart.assign("meridiem", 1);
+						} else if (pod === "morning") {
+							updatedStart.assign("meridiem", 0);
+						}
+						const newEndIdx = curr.index + curr.text.length + podMatch[0].length;
+						const refined = context.createParsingResult(
+							curr.index,
+							context.text.slice(curr.index, newEndIdx),
+							updatedStart,
+							curr.end?.clone()
+						);
+						out.push(refined);
+						// Skip subsequent chrono result if it was just the consumed "afternoon"/"evening"/"morning" token
+						if (next && next.index < newEndIdx) {
+							i++;
+						}
+						continue;
+					}
+				}
+
+				out.push(curr);
 			}
-			return merged;
+			return out;
 		},
 	});
 

@@ -1,21 +1,25 @@
 import {Chrono, Component, ParsedComponents, ParsedResult} from "chrono-node";
 import {DateRange} from "../model/dateRange";
 import {createEnhancedChrono} from "../nlp/chronoCustomParsers";
+import {
+	DurationSpan,
+	TemporalSpan,
+	expandSpanWithPreposition,
+	hasExplicitDateComp,
+	hasExplicitTimeComp,
+	isPastModifierText,
+	isUsableTemporalResult,
+	parseForDuration,
+	scoreTemporalRichness,
+} from "../nlp/temporalSpanUtils";
 
-export interface TemporalSpan {
-	text: string;
-	index: number;
-	endIndex: number;
-}
+export type {TemporalSpan};
 
 export interface TemporalAnchor {
-	/** Primary matched span text (for backward compatibility & highlighting) */
 	text: string;
-	/** Start character index of the primary span */
 	index: number;
-	/** End character index (exclusive) of the primary span */
 	endIndex: number;
-	/** All temporal spans merged into this anchor (e.g. date at start + time at end of sentence) */
+	/** All temporal spans merged into this anchor (e.g. date at start + time at end + duration) */
 	spans: TemporalSpan[];
 	startDate: Date;
 	endDate: Date;
@@ -30,99 +34,6 @@ export interface TemporalAnchor {
 const DEFAULT_EVENT_DURATION_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const TECH_DURATION_RE = /^\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|second|seconds|min|mins|m|hr|hrs|h)$/i;
-const VAGUE_PERIOD_RE =
-	/^(?:this|next|last|in\s+a)?\s*(?:quarter|month|year|decade|century|spring|summer|autumn|fall|winter)$/i;
-const VAGUE_PART_OF_DAY_RE = /^(?:morning|afternoon|evening|night)$/i;
-const LEADING_PREP_RE =
-	/(?:^|\s)((?:this\s+coming\s+|on\s+the\s+|on\s+|at\s+|by\s+|from\s+|starting\s+|until\s+|between\s+|the\s+))$/i;
-
-function isPastModifierText(text: string): boolean {
-	return /\b(?:last|yesterday|ago|previous)\b/i.test(text);
-}
-
-function hasExplicitDateComp(r: ParsedResult): boolean {
-	return (
-		r.start.isCertain("day") ||
-		r.start.isCertain("weekday") ||
-		(r.start.isCertain("month") && r.start.isCertain("year"))
-	);
-}
-
-function hasExplicitTimeComp(r: ParsedResult): boolean {
-	return r.start.isCertain("hour") || (r.end?.isCertain("hour") ?? false);
-}
-
-function isUsableResult(r: ParsedResult): boolean {
-	const trimmed = r.text.trim();
-	if (TECH_DURATION_RE.test(trimmed)) return false;
-	if (VAGUE_PERIOD_RE.test(trimmed)) return false;
-	if (VAGUE_PART_OF_DAY_RE.test(trimmed) && !hasExplicitDateComp(r)) return false;
-	// Ignore bare month-only match with no day and no year (e.g. stray "July" when better match exists)
-	if (
-		r.start.isCertain("month") &&
-		!r.start.isCertain("day") &&
-		!r.start.isCertain("year") &&
-		!r.start.isCertain("weekday") &&
-		!hasExplicitTimeComp(r)
-	) {
-		return false;
-	}
-	return true;
-}
-
-function scoreResultRichness(result: ParsedResult): number {
-	let score = 0;
-	if (result.start.isCertain("year")) score += 3;
-	if (result.start.isCertain("month")) score += 3;
-	if (result.start.isCertain("day")) score += 3;
-	if (result.start.isCertain("weekday")) score += 2;
-	if (result.start.isCertain("hour")) score += 4;
-	if (result.start.isCertain("meridiem")) score += 1;
-	if (result.end) score += 3;
-	if (/^(?:morning|afternoon|evening|night|noon|midnight)$/i.test(result.text.trim())) {
-		score -= 4;
-	}
-	return score;
-}
-
-function expandSpanWithPreposition(text: string, index: number, endIndex: number): TemporalSpan {
-	let startIndex = index;
-	// Trim trailing comma/colon that chrono occasionally swallows (e.g. "Friday,")
-	let cleanEnd = endIndex;
-	while (cleanEnd > startIndex && /[,:;]/.test(text[cleanEnd - 1])) {
-		cleanEnd--;
-	}
-
-	const prefixSlice = text.slice(0, startIndex);
-	const prepMatch = prefixSlice.match(LEADING_PREP_RE);
-	if (prepMatch) {
-		const candidatePrep = prepMatch[1];
-		// Only absorb bare "the " if followed by an ordinal date (e.g. "the second of october", "the 2nd of October")
-		if (!/^the\s+$/i.test(candidatePrep) || /^(?:\d{1,2}(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|twenty|thirtieth|thirty)/i.test(text.slice(startIndex))) {
-			startIndex -= candidatePrep.length;
-			// Also absorb "on " before "the " if present ("on the 2nd of October")
-			const beforeThe = text.slice(0, startIndex);
-			const onMatch = beforeThe.match(/(?:^|\s)((?:on|by|from|until)\s+)$/i);
-			if (onMatch) {
-				startIndex -= onMatch[1].length;
-			}
-		}
-	}
-
-	// Absorb enclosing parentheses around a standalone time span: "(16:00-18:00)" or "(May 31)"
-	if (startIndex > 0 && cleanEnd < text.length && text[startIndex - 1] === "(" && text[cleanEnd] === ")") {
-		startIndex--;
-		cleanEnd++;
-	}
-
-	return {
-		text: text.slice(startIndex, cleanEnd),
-		index: startIndex,
-		endIndex: cleanEnd,
-	};
-}
-
 class SmartDateParser {
 	private readonly _chrono: Chrono;
 
@@ -134,107 +45,99 @@ class SmartDateParser {
 		return this._chrono.parse(text, referenceDate, {forwardDate: true});
 	}
 
-	/**
-	 * Extracts a TemporalAnchor from a clause/line.
-	 * Automatically merges split date + time expressions within the same sentence
-	 * (e.g. "The second of october ... from 4PM to 6PM" -> Oct 2, 16:00–18:00).
-	 */
 	extractAnchor(text: string, referenceDate: Date = new Date()): TemporalAnchor | null {
 		const forwardResults = this._chrono.parse(text, referenceDate, {forwardDate: true});
 		if (forwardResults.length === 0) return null;
 		const rawResults = this._chrono.parse(text, referenceDate);
 
 		const candidates: ParsedResult[] = [];
+		const durations: DurationSpan[] = [];
 		for (let i = 0; i < forwardResults.length; i++) {
 			const fwd = forwardResults[i];
 			const resolved = isPastModifierText(fwd.text) && rawResults[i] ? rawResults[i] : fwd;
-			if (isUsableResult(resolved)) {
+			const dur = parseForDuration(resolved);
+			if (dur) {
+				durations.push(dur);
+				continue;
+			}
+			if (isUsableTemporalResult(resolved)) {
 				candidates.push(resolved);
 			}
 		}
 		if (candidates.length === 0) return null;
 
-		// Prefer a single combined date+time match if one exists
+		const duration = durations[0] ?? null;
+
+		// 1. Prefer a single combined date+time match if one exists
 		const combinedMatches = candidates.filter(r => hasExplicitDateComp(r) && hasExplicitTimeComp(r));
 		if (combinedMatches.length > 0) {
-			const best = combinedMatches.sort((a, b) => scoreResultRichness(b) - scoreResultRichness(a))[0];
-			return this.buildAnchorFromSingle(text, best);
+			const best = combinedMatches.sort((a, b) => scoreTemporalRichness(b) - scoreTemporalRichness(a))[0];
+			return this.buildAnchorFromSingle(text, best, duration);
 		}
 
-		// Check if we have BOTH a date-only match AND a time-only match to merge!
+		// 2. Merge split date-only + time-only expressions in the same sentence
 		const dateOnlyMatches = candidates.filter(r => hasExplicitDateComp(r) && !hasExplicitTimeComp(r));
 		const timeOnlyMatches = candidates.filter(r => !hasExplicitDateComp(r) && hasExplicitTimeComp(r));
 
 		if (dateOnlyMatches.length > 0 && timeOnlyMatches.length > 0) {
-			const bestDate = dateOnlyMatches.sort((a, b) => scoreResultRichness(b) - scoreResultRichness(a))[0];
-			const bestTime = timeOnlyMatches.sort((a, b) => scoreResultRichness(b) - scoreResultRichness(a))[0];
+			const bestDate = dateOnlyMatches.sort((a, b) => scoreTemporalRichness(b) - scoreTemporalRichness(a))[0];
+			const bestTime = timeOnlyMatches.sort((a, b) => scoreTemporalRichness(b) - scoreTemporalRichness(a))[0];
 
-			// Avoid merging two expressions separated by a sentence boundary (e.g. "Yesterday I wrote. Tomorrow at 15:00...")
 			const first = bestDate.index < bestTime.index ? bestDate : bestTime;
 			const second = bestDate.index < bestTime.index ? bestTime : bestDate;
 			const gap = text.slice(first.index + first.text.length, second.index);
-			const crossesSentence = /(?:[;!?]\s+|(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|Mt|vs|etc|eg|ie|No|Fig|Vol))\.\s+(?=[A-Z0-9]))/.test(gap);
+			const crossesSentence =
+				/(?:[;!?]\s+|(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|Mt|vs|etc|eg|ie|No|Fig|Vol))\.\s+(?=[A-Z0-9]))/.test(gap);
 
 			if (!crossesSentence) {
-				// Also include any redundant duplicate date span referring to the same calendar day (e.g. "End of the month (May 31)")
 				const extraSpans = dateOnlyMatches.filter(
-					d =>
-						d !== bestDate &&
-						d.start.date().toDateString() === bestDate.start.date().toDateString()
+					d => d !== bestDate && d.start.date().toDateString() === bestDate.start.date().toDateString()
 				);
-				return this.buildMergedAnchor(text, bestDate, bestTime, extraSpans);
+				return this.buildMergedAnchor(text, bestDate, bestTime, extraSpans, duration);
 			}
 		}
 
-		// Otherwise pick the single richest candidate
+		// 3. Otherwise pick the single richest candidate
 		const best = candidates.sort(
-			(a, b) => scoreResultRichness(b) - scoreResultRichness(a) || b.text.length - a.text.length
+			(a, b) => scoreTemporalRichness(b) - scoreTemporalRichness(a) || b.text.length - a.text.length
 		)[0];
-		return this.buildAnchorFromSingle(text, best);
+		return this.buildAnchorFromSingle(text, best, duration);
 	}
 
 	private buildMergedAnchor(
 		text: string,
 		dateResult: ParsedResult,
 		timeResult: ParsedResult,
-		extraDateMatches: ParsedResult[]
+		extraDateMatches: ParsedResult[],
+		duration: DurationSpan | null
 	): TemporalAnchor {
 		const d = dateResult.start.date();
 		const ts = timeResult.start.date();
-
-		const startDate = new Date(
-			d.getFullYear(),
-			d.getMonth(),
-			d.getDate(),
-			ts.getHours(),
-			ts.getMinutes(),
-			0,
-			0
-		);
+		const startDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), ts.getHours(), ts.getMinutes(), 0, 0);
 
 		let endDate: Date;
+		let hasTimeRange = false;
 		if (timeResult.end) {
 			const te = timeResult.end.date();
-			endDate = new Date(
-				d.getFullYear(),
-				d.getMonth(),
-				d.getDate(),
-				te.getHours(),
-				te.getMinutes(),
-				0,
-				0
-			);
+			endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate(), te.getHours(), te.getMinutes(), 0, 0);
 			if (endDate.getTime() <= startDate.getTime()) {
 				endDate = new Date(endDate.getTime() + DAY_MS);
 			}
+			hasTimeRange = timeResult.end.isCertain("hour");
+		} else if (duration) {
+			endDate = new Date(startDate.getTime() + duration.durationMs);
+			hasTimeRange = true;
 		} else {
 			endDate = new Date(startDate.getTime() + DEFAULT_EVENT_DURATION_MS);
 		}
 
-		const rawList = [dateResult, ...extraDateMatches, timeResult];
-		const spans = rawList
-			.map(r => expandSpanWithPreposition(text, r.index, r.index + r.text.length))
-			.sort((a, b) => a.index - b.index);
+		const spans = [dateResult, ...extraDateMatches, timeResult].map(r =>
+			expandSpanWithPreposition(text, r.index, r.index + r.text.length)
+		);
+		if (duration && !timeResult.end) {
+			spans.push({text: duration.text, index: duration.index, endIndex: duration.endIndex});
+		}
+		spans.sort((a, b) => a.index - b.index);
 
 		const primarySpan = spans[0];
 		const charBeforeDate = dateResult.index > 0 ? text[dateResult.index - 1] : "";
@@ -248,22 +151,25 @@ class SmartDateParser {
 			endDate,
 			allDay: false,
 			hasExplicitTime: true,
-			hasTimeRange: Boolean(timeResult.end) && timeResult.end!.isCertain("hour"),
+			hasTimeRange,
 			hasExplicitDate: true,
 			isBareColonTime: false,
 			isHashPrefixed: charBeforeDate === "#",
 		};
 	}
 
-	private buildAnchorFromSingle(text: string, chosen: ParsedResult): TemporalAnchor {
+	private buildAnchorFromSingle(
+		text: string,
+		chosen: ParsedResult,
+		duration: DurationSpan | null
+	): TemporalAnchor {
 		const hasExplicitDate = hasExplicitDateComp(chosen);
 		const hasExplicitTime = hasExplicitTimeComp(chosen);
-		const hasTimeRange =
+		let hasTimeRange =
 			Boolean(chosen.end) && chosen.start.isCertain("hour") && chosen.end!.isCertain("hour");
 
 		const charBefore = chosen.index > 0 ? text[chosen.index - 1] : "";
 		const isHashPrefixed = charBefore === "#";
-
 		const isBareColonTime =
 			!hasExplicitDate &&
 			/^\d{1,2}:\d{2}$/.test(chosen.text.trim()) &&
@@ -272,6 +178,7 @@ class SmartDateParser {
 		let startDate: Date;
 		let endDate: Date;
 		const allDay = !hasExplicitTime;
+		const spans = [expandSpanWithPreposition(text, chosen.index, chosen.index + chosen.text.length)];
 
 		if (allDay) {
 			const s = chosen.start.date();
@@ -291,18 +198,21 @@ class SmartDateParser {
 				if (endDate.getTime() <= startDate.getTime()) {
 					endDate = new Date(endDate.getTime() + DAY_MS);
 				}
+			} else if (duration) {
+				endDate = new Date(startDate.getTime() + duration.durationMs);
+				hasTimeRange = true;
+				spans.push({text: duration.text, index: duration.index, endIndex: duration.endIndex});
+				spans.sort((a, b) => a.index - b.index);
 			} else {
 				endDate = new Date(startDate.getTime() + DEFAULT_EVENT_DURATION_MS);
 			}
 		}
 
-		const span = expandSpanWithPreposition(text, chosen.index, chosen.index + chosen.text.length);
-
 		return {
-			text: span.text,
-			index: span.index,
-			endIndex: span.endIndex,
-			spans: [span],
+			text: spans[0].text,
+			index: spans[0].index,
+			endIndex: spans[0].endIndex,
+			spans,
 			startDate,
 			endDate,
 			allDay,

@@ -8,12 +8,12 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 		await leaf.setViewState({type: "markdown", state: {...leaf.getViewState().state, mode: "source"}});
 	})()`);
 
-	// 6. Verify BOTH valid events render widgets while frontmatter, past-tense, completed task, and magic-calendar code blocks do NOT
+	// 6. Verify ALL 3 valid events (including split date + time sentence) render widgets while false positives do NOT
 	const widgetsInfo = await waitFor(
 		() =>
 			cdp.eval(`(() => {
 				const widgets = [...document.querySelectorAll(".mc-nlp-widget")];
-				if (widgets.length < 2) return null;
+				if (widgets.length < 3) return null;
 				return widgets.map(w => ({
 					anchor: w.querySelector(".mc-nlp-anchor")?.textContent?.trim(),
 					title: w.querySelector(".mc-nlp-title-input")?.value,
@@ -24,20 +24,26 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 	);
 
 	assert(
-		widgetsInfo.length === 2,
-		`Expected exactly 2 widgets (no false positives from frontmatter/past-tense/completed-task/code-blocks), got ${widgetsInfo.length}: ${JSON.stringify(widgetsInfo)}`
+		widgetsInfo.length === 3,
+		`Expected exactly 3 widgets (no false positives from frontmatter/past-tense/completed-task/code-blocks), got ${widgetsInfo.length}: ${JSON.stringify(widgetsInfo)}`
 	);
 	assert(
 		widgetsInfo[0].title.toLowerCase().includes("team meeting"),
 		`First widget unexpected title: ${JSON.stringify(widgetsInfo[0])}`
 	);
 	assert(
-		widgetsInfo[1].title.toLowerCase().includes("dentist appointment") &&
-			widgetsInfo[1].title.toLowerCase().includes("priya"),
-		`Second widget unexpected title: ${JSON.stringify(widgetsInfo[1])}`
+		widgetsInfo[1].title.toLowerCase().includes("riccardo") &&
+			widgetsInfo[1].title.toLowerCase().includes("maria") &&
+			widgetsInfo[1].meta.some(m => m.includes("16:00") && m.includes("18:00")),
+		`Second widget (split date+time) unexpected result: ${JSON.stringify(widgetsInfo[1])}`
+	);
+	assert(
+		widgetsInfo[2].title.toLowerCase().includes("dentist appointment") &&
+			widgetsInfo[2].title.toLowerCase().includes("priya"),
+		`Third widget unexpected title: ${JSON.stringify(widgetsInfo[2])}`
 	);
 	record(
-		"6. Multi-line NLP detects 2 valid events & rejects 4 false positives",
+		"6. Multi-line NLP detects 3 valid events (incl. split date+time) & rejects false positives",
 		true,
 		widgetsInfo.map(w => `"${w.title}" (${w.meta.join(" ")})`).join(" ; ")
 	);
@@ -71,25 +77,26 @@ export async function verifyNlpEditorAndSync(cdp, caldav, pluginDir, record) {
 		`Expected edited title "Weekly Team Sync", got "${processedData.events[0].eventNoun}"`
 	);
 
-	// Verify only widget #1 disappeared via StateEffect (widget #2 still present!)
+	// Verify only widget #1 disappeared via StateEffect (2 remaining widgets still present!)
 	const remainingWidgets = await waitFor(
 		() =>
 			cdp.eval(`(() => {
 				const widgets = [...document.querySelectorAll(".mc-nlp-widget")];
-				return widgets.length === 1
+				return widgets.length === 2
 					? widgets.map(w => w.querySelector(".mc-nlp-title-input")?.value)
 					: null;
 			})()`),
-		"Remaining second widget after syncing first"
+		"Remaining two widgets after syncing first"
 	);
 	assert(
-		remainingWidgets[0].toLowerCase().includes("priya"),
-		`Expected second widget to remain, got ${JSON.stringify(remainingWidgets)}`
+		remainingWidgets.some(t => t.toLowerCase().includes("riccardo")) &&
+			remainingWidgets.some(t => t.toLowerCase().includes("priya")),
+		`Expected remaining 2 widgets, got ${JSON.stringify(remainingWidgets)}`
 	);
 
 	record(
-		"7. Inline title edit + Sync sends real CalDAV PUT & preserves remaining widget",
+		"7. Inline title edit + Sync sends real CalDAV PUT & preserves remaining widgets",
 		true,
-		`synced="${processedData.events[0].eventNoun}", remaining="${remainingWidgets[0]}"`
+		`synced="${processedData.events[0].eventNoun}", remaining=${JSON.stringify(remainingWidgets)}`
 	);
 }
