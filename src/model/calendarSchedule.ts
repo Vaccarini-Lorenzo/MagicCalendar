@@ -27,13 +27,21 @@ export interface CalendarScheduleModel {
 const DEFAULT_START_HOUR = 8;
 const DEFAULT_END_HOUR = 19;
 const MIN_DURATION_MINUTES = 30;
-const PALETTE_COUNT = 8;
+const PALETTE_COUNT = 6;
 
 export function formatDateKey(date: Date): string {
 	const y = date.getFullYear();
 	const m = String(date.getMonth() + 1).padStart(2, "0");
 	const d = String(date.getDate()).padStart(2, "0");
 	return `${y}-${m}-${d}`;
+}
+
+export function isSameLocalDay(a: Date, b: Date): boolean {
+	return (
+		a.getFullYear() === b.getFullYear() &&
+		a.getMonth() === b.getMonth() &&
+		a.getDate() === b.getDate()
+	);
 }
 
 export function isAllDayEvent(event: CloudEvent): boolean {
@@ -57,6 +65,15 @@ export function formatTimeRange(start: Date, end: Date, allDay: boolean): string
 	const fmt = (d: Date) =>
 		`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 	return `${fmt(start)} – ${fmt(end)}`;
+}
+
+export function formatDurationLabel(start: Date, end: Date, allDay: boolean): string {
+	if (allDay) return "All day";
+	const mins = Math.max(0, Math.round((end.getTime() - start.getTime()) / 60_000));
+	if (mins < 60) return `${mins}m`;
+	const hrs = Math.floor(mins / 60);
+	const rem = mins % 60;
+	return rem === 0 ? `${hrs}h` : `${hrs}h ${rem}m`;
 }
 
 export function buildCalendarSchedule(
@@ -86,7 +103,6 @@ export function buildCalendarSchedule(
 		(a, b) => a.cloudEventStartDate.getTime() - b.cloudEventStartDate.getTime()
 	);
 
-	// Track color consistently by event UUID
 	const colorById = new Map<string, number>();
 	let nextColor = 0;
 	const getColor = (uuid: string): number => {
@@ -103,7 +119,6 @@ export function buildCalendarSchedule(
 	for (const event of sortedEvents) {
 		const allDay = isAllDayEvent(event);
 		const eventStartDay = startOfDay(event.cloudEventStartDate);
-		// Exclusive end midnight for multi-day/all-day events
 		const rawEnd = event.cloudEventEndDate;
 		const adjustedEnd =
 			rawEnd.getTime() > event.cloudEventStartDate.getTime() &&
@@ -176,7 +191,6 @@ function assignOverlapLanes(
 	if (items.length === 0) return [];
 	const sorted = [...items].sort((a, b) => a.startMinute - b.startMinute || b.endMinute - a.endMinute);
 
-	// Group into overlap clusters so non-overlapping groups use full width
 	const clusters: Array<typeof sorted> = [];
 	let currentCluster: typeof sorted = [];
 	let clusterEnd = -1;
@@ -197,10 +211,7 @@ function assignOverlapLanes(
 
 	for (const cluster of clusters) {
 		const laneEndTimes: number[] = [];
-		const assigned: Array<{
-			item: (typeof cluster)[number];
-			lane: number;
-		}> = [];
+		const assigned: Array<{item: (typeof cluster)[number]; lane: number}> = [];
 
 		for (const item of cluster) {
 			let laneIdx = laneEndTimes.findIndex(endMin => endMin <= item.startMinute);
@@ -242,7 +253,7 @@ function computeVisibleHours(
 		return {startHour: DEFAULT_START_HOUR, endHour: DEFAULT_END_HOUR};
 	}
 
-	const startHour = Math.max(0, Math.min(DEFAULT_START_HOUR, Math.floor(earliestMinute / 60) - 1));
-	const endHour = Math.min(24, Math.max(DEFAULT_END_HOUR, Math.ceil(latestMinute / 60) + 1));
-	return {startHour, endHour: Math.max(startHour + 1, endHour)};
+	const startHour = Math.max(0, Math.floor(earliestMinute / 60) - 1);
+	const endHour = Math.min(24, Math.ceil(latestMinute / 60) + 1);
+	return {startHour, endHour: Math.max(startHour + 2, Math.min(24, endHour))};
 }

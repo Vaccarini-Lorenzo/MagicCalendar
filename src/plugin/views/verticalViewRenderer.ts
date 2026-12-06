@@ -1,10 +1,28 @@
-import {CalendarScheduleModel, formatHourLabel, formatTimeRange, PositionedEvent} from "../../model/calendarSchedule";
+import {
+	CalendarScheduleModel,
+	formatHourLabel,
+	formatTimeRange,
+	isSameLocalDay,
+	PositionedEvent,
+} from "../../model/calendarSchedule";
 
 export type EventRescheduleCallback = (cloudEventUUID: string, newStart: Date, newEnd: Date) => void;
 
-const PIXELS_PER_HOUR = 44;
+export interface VerticalScalePreset {
+	pixelsPerHour: number;
+	minColWidthPx: number;
+}
+
+export const VERTICAL_DENSITY_SCALES: readonly VerticalScalePreset[] = [
+	{pixelsPerHour: 52, minColWidthPx: 128},
+	{pixelsPerHour: 76, minColWidthPx: 164},
+	{pixelsPerHour: 104, minColWidthPx: 204},
+	{pixelsPerHour: 140, minColWidthPx: 248},
+] as const;
+
+export const DEFAULT_VERTICAL_SCALE_INDEX = 1;
+
 const SLOT_MINUTES = 30;
-const SLOT_HEIGHT_PX = PIXELS_PER_HOUR / (60 / SLOT_MINUTES);
 
 interface DragPayload {
 	uuid: string;
@@ -14,37 +32,50 @@ interface DragPayload {
 export function renderVerticalView(
 	container: HTMLElement,
 	schedule: CalendarScheduleModel,
-	onReschedule: EventRescheduleCallback
+	onReschedule: EventRescheduleCallback,
+	scale: VerticalScalePreset = VERTICAL_DENSITY_SCALES[DEFAULT_VERTICAL_SCALE_INDEX]
 ): void {
+	const {pixelsPerHour, minColWidthPx} = scale;
 	const wrapper = container.createDiv({cls: "mc-vertical-scroll"});
 	const grid = wrapper.createDiv({cls: "mc-vertical-grid"});
 	grid.style.setProperty("--mc-day-count", String(Math.max(1, schedule.days.length)));
+	grid.style.setProperty("--mc-col-min", `${minColWidthPx}px`);
 
 	let activeDrag: DragPayload | null = null;
+	const slotHeightPx = pixelsPerHour / (60 / SLOT_MINUTES);
 	const hoursCount = schedule.endHour - schedule.startHour;
 	const totalSlots = hoursCount * (60 / SLOT_MINUTES);
-	const bodyHeightPx = hoursCount * PIXELS_PER_HOUR;
+	const bodyHeightPx = hoursCount * pixelsPerHour;
+	const now = new Date();
+	const nowMinutes = now.getHours() * 60 + now.getMinutes();
+	const startMinuteOffset = schedule.startHour * 60;
+	const endMinuteOffset = schedule.endHour * 60;
 
-	// Day headers row
 	const headerRow = grid.createDiv({cls: "mc-vertical-header-row"});
 	headerRow.createDiv({cls: "mc-vertical-gutter-header"});
 
-	const todayKey = new Date().toDateString();
 	for (const day of schedule.days) {
-		const isToday = day.date.toDateString() === todayKey;
+		const isToday = isSameLocalDay(day.date, now);
 		const dayHeader = headerRow.createDiv({cls: "mc-vertical-day-header"});
 		if (isToday) dayHeader.addClass("is-today");
-		dayHeader.createDiv({
+
+		dayHeader.createSpan({
 			cls: "mc-vertical-weekday",
 			text: day.date.toLocaleDateString(undefined, {weekday: "short"}),
 		});
-		dayHeader.createDiv({
+
+		const dateBadge = dayHeader.createSpan({
 			cls: "mc-vertical-daynum",
-			text: day.date.toLocaleDateString(undefined, {month: "short", day: "numeric"}),
+			text: String(day.date.getDate()),
+		});
+		if (isToday) dateBadge.addClass("is-today");
+
+		dayHeader.createSpan({
+			cls: "mc-vertical-month",
+			text: day.date.toLocaleDateString(undefined, {month: "short"}),
 		});
 	}
 
-	// All-day strip (rendered only when at least one all-day event exists)
 	const hasAllDay = schedule.days.some(d => d.allDayEvents.length > 0);
 	if (hasAllDay) {
 		const allDayRow = grid.createDiv({cls: "mc-vertical-allday-row"});
@@ -52,16 +83,15 @@ export function renderVerticalView(
 		for (const day of schedule.days) {
 			const cell = allDayRow.createDiv({cls: "mc-vertical-allday-cell"});
 			day.allDayEvents.forEach((ev, idx) => {
-				const chip = cell.createDiv({
-					cls: `mc-event-chip mc-color-${idx % 8}`,
-					text: ev.cloudEventTitle || "(No title)",
-				});
+				const chip = cell.createDiv({cls: `mc-event-chip mc-tone-${(idx + 4) % 6}`});
 				chip.dataset.eventUuid = ev.cloudEventUUID;
+				chip.setAttr("title", `${ev.cloudEventTitle || "(No title)"} · All day`);
+				chip.createSpan({cls: "mc-event-dot", attr: {"aria-hidden": "true"}});
+				chip.createSpan({cls: "mc-event-chip-text", text: ev.cloudEventTitle || "(No title)"});
 			});
 		}
 	}
 
-	// Time grid body
 	const body = grid.createDiv({cls: "mc-vertical-body"});
 	const timeColumn = body.createDiv({cls: "mc-vertical-time-col"});
 	timeColumn.style.height = `${bodyHeightPx}px`;
@@ -71,23 +101,21 @@ export function renderVerticalView(
 			cls: "mc-vertical-hour-label",
 			text: formatHourLabel(h),
 		});
-		label.style.height = `${PIXELS_PER_HOUR}px`;
+		label.style.height = `${pixelsPerHour}px`;
 	}
 
-	const startMinuteOffset = schedule.startHour * 60;
-	const endMinuteOffset = schedule.endHour * 60;
-
 	for (const day of schedule.days) {
+		const isToday = isSameLocalDay(day.date, now);
 		const dayCol = body.createDiv({cls: "mc-vertical-day-col"});
+		if (isToday) dayCol.addClass("is-today");
 		dayCol.style.height = `${bodyHeightPx}px`;
 		dayCol.dataset.date = day.dateKey;
 
-		// Drop-target half-hour slots
 		for (let slotIdx = 0; slotIdx < totalSlots; slotIdx++) {
 			const slot = dayCol.createDiv({
 				cls: slotIdx % 2 === 0 ? "mc-vertical-slot is-hour" : "mc-vertical-slot is-half",
 			});
-			slot.style.height = `${SLOT_HEIGHT_PX}px`;
+			slot.style.height = `${slotHeightPx}px`;
 			const slotMinute = startMinuteOffset + slotIdx * SLOT_MINUTES;
 			slot.dataset.slotMinute = String(slotMinute);
 
@@ -119,7 +147,12 @@ export function renderVerticalView(
 			});
 		}
 
-		// Positioned events overlay
+		if (isToday && nowMinutes >= startMinuteOffset && nowMinutes <= endMinuteOffset) {
+			const needleTop = ((nowMinutes - startMinuteOffset) / 60) * pixelsPerHour;
+			const needle = dayCol.createDiv({cls: "mc-now-needle", attr: {"aria-hidden": "true"}});
+			needle.style.top = `${needleTop}px`;
+		}
+
 		const eventsLayer = dayCol.createDiv({cls: "mc-vertical-events-layer"});
 		for (const item of day.timedEvents) {
 			renderVerticalEventBlock(
@@ -127,6 +160,7 @@ export function renderVerticalView(
 				item,
 				startMinuteOffset,
 				endMinuteOffset,
+				pixelsPerHour,
 				payload => {
 					activeDrag = payload;
 				},
@@ -143,6 +177,7 @@ function renderVerticalEventBlock(
 	item: PositionedEvent,
 	minMinute: number,
 	maxMinute: number,
+	pixelsPerHour: number,
 	onDragStart: (payload: DragPayload) => void,
 	onDragEnd: () => void
 ): void {
@@ -150,24 +185,40 @@ function renderVerticalEventBlock(
 	const clampedEnd = Math.min(maxMinute, item.endMinute);
 	if (clampedEnd <= minMinute || clampedStart >= maxMinute) return;
 
-	const topPx = ((clampedStart - minMinute) / 60) * PIXELS_PER_HOUR;
-	const heightPx = Math.max(20, ((clampedEnd - clampedStart) / 60) * PIXELS_PER_HOUR - 2);
+	const rawHeightPx = ((clampedEnd - clampedStart) / 60) * pixelsPerHour - 3;
+	const heightPx = Math.max(28, rawHeightPx);
+	const topPx = ((clampedStart - minMinute) / 60) * pixelsPerHour + 1;
 	const widthPct = 100 / item.laneCount;
 	const leftPct = item.lane * widthPct;
 
-	const block = layer.createDiv({cls: `mc-event-block mc-color-${item.colorIndex}`});
+	const block = layer.createDiv({cls: `mc-event-block mc-tone-${item.colorIndex}`});
 	block.dataset.eventUuid = item.event.cloudEventUUID;
 	block.draggable = true;
 	block.style.top = `${topPx}px`;
 	block.style.height = `${heightPx}px`;
-	block.style.left = `calc(${leftPct}% + 2px)`;
-	block.style.width = `calc(${widthPct}% - 4px)`;
+	block.style.left = `calc(${leftPct}% + 3px)`;
+	block.style.width = `calc(${widthPct}% - 6px)`;
 
+	const titleText = item.event.cloudEventTitle || "(No title)";
 	const timeText = formatTimeRange(item.event.cloudEventStartDate, item.event.cloudEventEndDate, false);
-	block.setAttr("title", `${item.event.cloudEventTitle} (${timeText})`);
-	block.createDiv({cls: "mc-event-block-title", text: item.event.cloudEventTitle || "(No title)"});
-	if (heightPx >= 34) {
-		block.createDiv({cls: "mc-event-block-time", text: timeText});
+	const startOnly = `${String(item.event.cloudEventStartDate.getHours()).padStart(2, "0")}:${String(
+		item.event.cloudEventStartDate.getMinutes()
+	).padStart(2, "0")}`;
+	block.setAttr("title", `${titleText} · ${timeText} (drag to reschedule)`);
+
+	if (item.laneCount > 1) block.addClass("is-narrow");
+	if (heightPx < 34) block.addClass("is-compact");
+	else block.addClass("is-tall");
+
+	const titleRow = block.createDiv({cls: "mc-event-block-header"});
+	titleRow.createSpan({cls: "mc-event-dot", attr: {"aria-hidden": "true"}});
+	titleRow.createSpan({cls: "mc-event-block-title", text: titleText});
+
+	if (heightPx >= 50) {
+		block.createDiv({
+			cls: "mc-event-block-time",
+			text: item.laneCount > 1 ? startOnly : timeText,
+		});
 	}
 
 	const durationMs = Math.max(

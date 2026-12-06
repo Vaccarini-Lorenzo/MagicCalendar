@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-04-19T12:55:00.000Z",
+  "title": "Design System: MagicCalendar Inline Calendar System",
+  "extensions": {
+    "colorMeta": {
+      "accent-primary": {
+        "role": "primary",
+        "displayName": "Theme Accent",
+        "canonical": "var(--interactive-accent)",
+        "tonalRamp": ["#2d1d54", "#432b7d", "#5b3aa8", "#754fd1", "#8b6ce0", "#a68eeb", "#c7b7f5", "#ebe5fc"]
+      },
+      "surface-canvas": {
+        "role": "neutral",
+        "displayName": "Note Canvas",
+        "canonical": "var(--background-primary)",
+        "tonalRamp": ["#161618", "#1e1e21", "#2a2a2e", "#44444a", "#787880", "#b8b8c0", "#ececef", "#ffffff"]
+      },
+      "surface-chrome": {
+        "role": "neutral",
+        "displayName": "Planner Chrome",
+        "canonical": "var(--background-secondary)",
+        "tonalRamp": ["#111113", "#18181b", "#242429", "#3f3f46", "#71717a", "#a1a1aa", "#e4e4e7", "#f8f8fa"]
+      },
+      "tone-violet": {
+        "role": "primary",
+        "displayName": "Accent Violet",
+        "canonical": "hsl(258, 68%, 54%)",
+        "tonalRamp": ["#241547", "#3a2173", "#52309e", "#6b42c7", "#8763db", "#a88be8", "#cfc0f5", "#f1ecfc"]
+      },
+      "tone-cobalt": {
+        "role": "secondary",
+        "displayName": "Drafting Cobalt",
+        "canonical": "hsl(208, 76%, 50%)",
+        "tonalRamp": ["#0d263d", "#143e63", "#1b588c", "#1f75bd", "#4694d6", "#7cb6e6", "#b8d8f2", "#e8f3fc"]
+      },
+      "tone-emerald": {
+        "role": "secondary",
+        "displayName": "Botanical Emerald",
+        "canonical": "hsl(156, 58%, 40%)",
+        "tonalRamp": ["#0d2e21", "#144a35", "#1c694b", "#248a62", "#43ab81", "#76c7a5", "#b3e3cf", "#e6f7f0"]
+      },
+      "tone-amber": {
+        "role": "tertiary",
+        "displayName": "Ochre Amber",
+        "canonical": "hsl(28, 82%, 48%)",
+        "tonalRamp": ["#3d1e07", "#63320d", "#8c4812", "#ba6016", "#de8133", "#eda566", "#f7cca6", "#fcf0e6"]
+      },
+      "tone-crimson": {
+        "role": "tertiary",
+        "displayName": "Studio Crimson",
+        "canonical": "hsl(338, 68%, 52%)",
+        "tonalRamp": ["#3d1020", "#661a36", "#8f244b", "#bd3164", "#d95786", "#e889ab", "#f5bfd2", "#fcebf1"]
+      },
+      "tone-teal": {
+        "role": "secondary",
+        "displayName": "Mineral Teal",
+        "canonical": "hsl(186, 64%, 42%)",
+        "tonalRamp": ["#0c2b30", "#13474f", "#1b6470", "#228594", "#44a5b5", "#79c4d1", "#b5e0e8", "#e8f6f8"]
+      }
+    },
+    "typographyMeta": {
+      "day-index": { "displayName": "Day Index", "purpose": "Left-rail numeric day anchor in Agenda and Timeline views." },
+      "toolbar-title": { "displayName": "Toolbar Title", "purpose": "Date range heading inside the calendar header bar." },
+      "event-title": { "displayName": "Event Title", "purpose": "Primary summary inside Agenda rows, Vertical blocks, and Timeline pills." },
+      "time-label": { "displayName": "Time Label", "purpose": "Tabular start–end intervals and All day badges." },
+      "grid-tick": { "displayName": "Grid Tick", "purpose": "Hourly rail ticks, weekday/month labels, and duration pills." }
+    },
+    "shadows": [
+      { "name": "drop-slot-inset", "value": "inset 0 0 0 1px var(--interactive-accent)", "purpose": "Active drag-and-drop half-hour target slot highlight." }
+    ],
+    "motion": [
+      { "name": "control-state", "value": "140ms ease", "purpose": "Hover and active transitions on tabs, buttons, and event capsules." },
+      { "name": "refresh-spin", "value": "900ms linear infinite", "purpose": "Spin indicator on the refresh icon while fetching calendar events." },
+      { "name": "skeleton-shimmer", "value": "1400ms ease-in-out infinite", "purpose": "Subtle loading shimmer before initial events arrive." }
+    ],
+    "breakpoints": [
+      { "name": "narrow-pane", "value": "520px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Segmented View Switcher",
+      "kind": "nav",
+      "refersTo": "view-tab-active",
+      "description": "3-mode toolbar tablist switching between Agenda, Vertical, and Timeline views.",
+      "html": "<div class=\"ds-switcher\" role=\"tablist\"><button class=\"ds-tab is-active\" role=\"tab\" aria-selected=\"true\">Agenda</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Vertical</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">Timeline</button></div>",
+      "css": ".ds-switcher { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--background-primary, #fff); border: 1px solid var(--background-modifier-border, #e0e0e0); gap: 2px; font-family: system-ui, sans-serif; } .ds-tab { border: none; background: transparent; color: var(--text-muted, #666); font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 5px; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; } .ds-tab:hover { color: var(--text-normal, #111); background: var(--background-modifier-hover, #f0f0f0); } .ds-tab:focus-visible { outline: 2px solid rgba(124, 92, 250, 0.45); outline-offset: 1px; } .ds-tab.is-active { background: var(--interactive-accent, #7c5cfa); color: var(--text-on-accent, #fff); font-weight: 600; }"
+    },
+    {
+      "name": "Agenda Event Capsule",
+      "kind": "card",
+      "refersTo": "event-capsule",
+      "description": "Full-bordered tinted event row with leading category dot, tabular time, title, and duration pill.",
+      "html": "<div class=\"ds-agenda-item\"><span class=\"ds-dot\"></span><span class=\"ds-time\">11:00 – 12:30</span><span class=\"ds-title\">Morning Standup</span><span class=\"ds-dur\">1h 30m</span></div>",
+      "css": ".ds-agenda-item { display: grid; grid-template-columns: auto 100px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 11px; border-radius: 7px; background: hsla(258, 68%, 54%, 0.11); border: 1px solid hsla(258, 68%, 54%, 0.34); font-family: system-ui, sans-serif; font-size: 13.5px; color: var(--text-normal, #1a1a1a); transition: background-color 140ms ease; } .ds-agenda-item:hover { background: hsla(258, 68%, 54%, 0.17); } .ds-dot { width: 7px; height: 7px; border-radius: 50%; background: hsl(258, 68%, 54%); } .ds-time { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-muted, #666); } .ds-title { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-dur { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-muted, #666); padding: 1px 6px; border-radius: 999px; background: var(--background-primary, #fff); border: 1px solid rgba(128,128,128,0.25); }"
+    },
+    {
+      "name": "Refresh Icon Button",
+      "kind": "button",
+      "refersTo": "view-tab-idle",
+      "description": "Compact 28x28 ghost toolbar button for manually refreshing live calendar events.",
+      "html": "<button class=\"ds-refresh\" type=\"button\" aria-label=\"Refresh calendar\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/></svg></button>",
+      "css": ".ds-refresh { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--text-muted, #666); cursor: pointer; transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; } .ds-refresh:hover { color: var(--text-normal, #111); background: var(--background-modifier-hover, #f0f0f0); border-color: var(--background-modifier-border, #ddd); } .ds-refresh:focus-visible { outline: 2px solid rgba(124, 92, 250, 0.45); outline-offset: 1px; }"
+    },
+    {
+      "name": "Duration Pill",
+      "kind": "chip",
+      "refersTo": "duration-pill",
+      "description": "Quiet tabular duration tag aligned on the trailing edge of Agenda rows.",
+      "html": "<span class=\"ds-pill\">1h 30m</span>",
+      "css": ".ds-pill { display: inline-block; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-muted, #666); padding: 1px 6px; border-radius: 999px; background: var(--background-primary, #fff); border: 1px solid rgba(128,128,128,0.28); }"
+    },
+    {
+      "name": "Day Index Rail",
+      "kind": "custom",
+      "description": "Signature architectural Agenda date column pairing a bold tabular day numeral with muted weekday/month metadata.",
+      "html": "<div class=\"ds-day-rail\"><div class=\"ds-day-num\">12</div><div class=\"ds-day-meta\"><span class=\"ds-weekday\">Tue</span><span>May</span></div></div>",
+      "css": ".ds-day-rail { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-family: system-ui, sans-serif; } .ds-day-num { font-size: 21px; font-weight: 700; line-height: 1.05; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--text-normal, #111); } .ds-day-meta { display: flex; gap: 4px; font-size: 11.5px; color: var(--text-muted, #666); } .ds-weekday { color: var(--text-normal, #111); font-weight: 600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Swiss Architectural Desk Planner",
+    "overview": "MagicCalendar embeds live calendars inside Obsidian Markdown notes where users read, write, and plan every day. Instead of looking like a foreign third-party widget bolted onto prose, the inline calendar behaves like an architectural ledger set cleanly into the note: calm hairline rules, proportional time geometry, tabular numerals, and translucent full-bordered event capsules that adapt automatically to Obsidian's Light, Dark, and community themes.",
+    "keyCharacteristics": [
+      "Native Obsidian theme inheritance across Light and Dark modes.",
+      "Architectural Day Index rail in Agenda and Timeline views using tabular numerals.",
+      "Full 1px translucent-bordered event capsules with leading 7px color dots and zero one-sided accent bars.",
+      "Three interchangeable layouts (Agenda, Vertical, Timeline) sharing one unified frame, toolbar, and color grammar."
+    ],
+    "rules": [
+      { "name": "The Full-Border Capsule Rule", "body": "Every event container uses a complete 1px tinted perimeter border plus a leading circular dot; never place a thick one-sided accent bar on a rounded box.", "section": "colors" },
+      { "name": "The Single Accent Voice Rule", "body": "--interactive-accent marks active mode, Today orientation, and active drop targets — never decorative chrome.", "section": "colors" },
+      { "name": "The Tabular Numerals Rule", "body": "Every clock time, date numeral, hour label, duration badge, and event counter uses font-variant-numeric: tabular-nums.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Declare boundary once with a 1px hairline border; reserve highlights for interactive hover, drag-over drop targets, and keyboard focus-visible outlines.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do derive all neutral surfaces, borders, text, and focus rings from Obsidian CSS variables so Light, Dark, and community themes work seamlessly.",
+      "Do render every event capsule with a complete 1px tinted border and a leading color dot.",
+      "Do use CSS Grid instead of Markdown table elements for Timeline and Vertical grids so Obsidian's note table styles never leak in.",
+      "Do keep tabular numerals on every time, date numeral, duration badge, and hour axis tick."
+    ],
+    "donts": [
+      "Don't put a thick one-sided colored border on rounded event boxes.",
+      "Don't hardcode fixed dark/light hex surfaces or forced 24-hour empty time grids.",
+      "Don't rely on un-scoped bare button rules that let Obsidian's default box-shadow and elevation styles bleed into toolbar controls.",
+      "Don't add decorative drop shadows, gradients, or external web-font requests inside embedded note views."
+    ]
+  }
+}

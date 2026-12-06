@@ -1,7 +1,17 @@
-import {CalendarScheduleModel, formatHourLabel, formatTimeRange} from "../../model/calendarSchedule";
+import {
+	CalendarScheduleModel,
+	formatHourLabel,
+	formatTimeRange,
+	isSameLocalDay,
+} from "../../model/calendarSchedule";
 import {EventRescheduleCallback} from "./verticalViewRenderer";
 
+export const TIMELINE_SLOT_WIDTHS = [44, 72, 108, 148] as const;
+export const DEFAULT_TIMELINE_SCALE_INDEX = 1; // 72px per 30-min slot -> 144px per hour
+
 const SLOT_MINUTES = 30;
+const LANE_HEIGHT_PX = 36;
+const ALLDAY_BAND_HEIGHT_PX = 28;
 
 interface DragPayload {
 	uuid: string;
@@ -11,141 +21,181 @@ interface DragPayload {
 export function renderTimelineView(
 	container: HTMLElement,
 	schedule: CalendarScheduleModel,
-	onReschedule: EventRescheduleCallback
+	onReschedule: EventRescheduleCallback,
+	slotWidthPx: number = TIMELINE_SLOT_WIDTHS[DEFAULT_TIMELINE_SCALE_INDEX]
 ): void {
 	const wrapper = container.createDiv({cls: "mc-timeline-scroll"});
-	const table = wrapper.createEl("table", {cls: "mc-timeline-table"});
 
-	const hoursCount = schedule.endHour - schedule.startHour;
+	const hoursCount = Math.max(1, schedule.endHour - schedule.startHour);
 	const totalSlots = hoursCount * (60 / SLOT_MINUTES);
 	const startMinuteOffset = schedule.startHour * 60;
+	const endMinuteOffset = schedule.endHour * 60;
+	const trackWidthPx = totalSlots * slotWidthPx;
+	const now = new Date();
+	const nowMinutes = now.getHours() * 60 + now.getMinutes();
 	let activeDrag: DragPayload | null = null;
 
-	// Header row with only visible hours (auto-trimmed instead of forced 00:00–24:00)
-	const thead = table.createEl("thead");
-	const headRow = thead.createEl("tr");
-	headRow.createEl("th", {cls: "mc-timeline-day-th", text: "Day"});
+	const board = wrapper.createDiv({cls: "mc-timeline-board"});
+	board.style.setProperty("--mc-track-width", `${trackWidthPx}px`);
+	board.style.setProperty("--mc-slot-count", String(totalSlots));
+	board.style.setProperty("--mc-hour-count", String(hoursCount));
+
+	const header = board.createDiv({cls: "mc-timeline-header"});
+	header.createDiv({cls: "mc-timeline-day-head", text: "Day"});
+
+	const hoursStrip = header.createDiv({cls: "mc-timeline-hours-strip"});
 	for (let h = schedule.startHour; h < schedule.endHour; h++) {
-		const th = headRow.createEl("th", {cls: "mc-timeline-hour-th", text: formatHourLabel(h)});
-		th.setAttr("colspan", "2");
+		hoursStrip.createDiv({
+			cls: "mc-timeline-hour-cell",
+			text: formatHourLabel(h),
+		});
 	}
 
-	const tbody = table.createEl("tbody");
+	const body = board.createDiv({cls: "mc-timeline-body"});
+
 	for (const day of schedule.days) {
+		const isToday = isSameLocalDay(day.date, now);
 		const maxLane = day.timedEvents.reduce((acc, ev) => Math.max(acc, ev.lane), -1);
-		const rowCount = Math.max(1, maxLane + 1);
+		const laneCount = Math.max(1, maxLane + 1);
+		const allDayCount = day.allDayEvents.length;
+		const allDayOffsetPx = allDayCount > 0 ? allDayCount * ALLDAY_BAND_HEIGHT_PX + 4 : 0;
+		const trackHeightPx = allDayOffsetPx + laneCount * LANE_HEIGHT_PX + 10;
 
-		for (let laneIdx = 0; laneIdx < rowCount; laneIdx++) {
-			const row = tbody.createEl("tr", {cls: "mc-timeline-row"});
-			if (laneIdx === 0) {
-				const dayLabel = day.date.toLocaleDateString(undefined, {
-					weekday: "short",
-					month: "short",
-					day: "numeric",
-				});
-				const labelTd = row.createEl("td", {cls: "mc-timeline-day-td", text: dayLabel});
-				if (rowCount > 1) labelTd.setAttr("rowspan", String(rowCount));
-				if (day.allDayEvents.length > 0) {
-					const badges = labelTd.createDiv({cls: "mc-timeline-allday-badges"});
-					day.allDayEvents.forEach((ev, idx) => {
-						badges.createSpan({
-							cls: `mc-event-chip mc-color-${idx % 8}`,
-							text: ev.cloudEventTitle || "(No title)",
-						});
-					});
-				}
-			}
+		const row = body.createDiv({cls: isToday ? "mc-timeline-row is-today" : "mc-timeline-row"});
+		row.dataset.date = day.dateKey;
 
-			const laneEvents = day.timedEvents
-				.filter(ev => ev.lane === laneIdx)
-				.sort((a, b) => a.startMinute - b.startMinute);
+		// Sticky Day rail
+		const dayCell = row.createDiv({cls: "mc-timeline-day-cell"});
+		const labelWrap = dayCell.createDiv({cls: "mc-timeline-day-label"});
+		labelWrap.createSpan({
+			cls: "mc-timeline-day-num",
+			text: String(day.date.getDate()).padStart(2, "0"),
+		});
+		const metaWrap = labelWrap.createDiv({cls: "mc-timeline-day-meta-stack"});
+		metaWrap.createSpan({
+			cls: "mc-timeline-weekday",
+			text: day.date.toLocaleDateString(undefined, {weekday: "short"}),
+		});
+		metaWrap.createSpan({
+			cls: "mc-timeline-month",
+			text: day.date.toLocaleDateString(undefined, {month: "short"}),
+		});
 
-			let slotCursor = 0;
-			for (const item of laneEvents) {
-				const fromSlot = Math.max(0, Math.floor((item.startMinute - startMinuteOffset) / SLOT_MINUTES));
-				const toSlot = Math.min(totalSlots, Math.max(fromSlot + 1, Math.ceil((item.endMinute - startMinuteOffset) / SLOT_MINUTES)));
-				if (fromSlot >= totalSlots || toSlot <= 0) continue;
+		const track = row.createDiv({cls: "mc-timeline-track"});
+		track.style.minHeight = `${trackHeightPx}px`;
 
-				const clampedFrom = Math.max(slotCursor, fromSlot);
-				const clampedTo = Math.max(clampedFrom + 1, Math.min(totalSlots, toSlot));
+		const slotsGrid = track.createDiv({cls: "mc-timeline-slots-grid"});
+		for (let s = 0; s < totalSlots; s++) {
+			const slotMinute = startMinuteOffset + s * SLOT_MINUTES;
+			const slot = slotsGrid.createDiv({
+				cls: s % 2 === 0 ? "mc-timeline-slot is-hour" : "mc-timeline-slot is-half",
+			});
+			slot.dataset.slotMinute = String(slotMinute);
+			slot.addEventListener("dragover", e => {
+				if (!activeDrag) return;
+				e.preventDefault();
+				slot.addClass("is-drop-target");
+			});
+			slot.addEventListener("dragleave", () => slot.removeClass("is-drop-target"));
+			slot.addEventListener("drop", e => {
+				e.preventDefault();
+				slot.removeClass("is-drop-target");
+				if (!activeDrag) return;
+				const newStart = new Date(
+					day.date.getFullYear(),
+					day.date.getMonth(),
+					day.date.getDate(),
+					Math.floor(slotMinute / 60),
+					slotMinute % 60,
+					0,
+					0
+				);
+				const newEnd = new Date(newStart.getTime() + activeDrag.durationMs);
+				const uuid = activeDrag.uuid;
+				activeDrag = null;
+				onReschedule(uuid, newStart, newEnd);
+			});
+		}
 
-				for (let s = slotCursor; s < clampedFrom; s++) {
-					createDropSlotCell(row, day.date, startMinuteOffset + s * SLOT_MINUTES, s % 2 === 0, () => activeDrag, () => {
-						activeDrag = null;
-					}, onReschedule);
-				}
+		if (isToday && nowMinutes >= startMinuteOffset && nowMinutes <= endMinuteOffset) {
+			const leftPct = ((nowMinutes - startMinuteOffset) / (endMinuteOffset - startMinuteOffset)) * 100;
+			const needle = track.createDiv({cls: "mc-timeline-now-needle", attr: {"aria-hidden": "true"}});
+			needle.style.left = `${leftPct}%`;
+		}
 
-				const eventTd = row.createEl("td", {
-					cls: `mc-timeline-event-td mc-color-${item.colorIndex}`,
-					text: item.event.cloudEventTitle || "(No title)",
-				});
-				eventTd.setAttr("colspan", String(clampedTo - clampedFrom));
-				eventTd.dataset.eventUuid = item.event.cloudEventUUID;
-				eventTd.draggable = true;
+		const eventsLayer = track.createDiv({cls: "mc-timeline-events-layer"});
+
+		day.allDayEvents.forEach((ev, idx) => {
+			const banner = eventsLayer.createDiv({
+				cls: `mc-timeline-allday-banner mc-tone-${(idx + 4) % 6}`,
+			});
+			banner.dataset.eventUuid = ev.cloudEventUUID;
+			banner.style.top = `${5 + idx * ALLDAY_BAND_HEIGHT_PX}px`;
+			banner.style.height = `${ALLDAY_BAND_HEIGHT_PX - 4}px`;
+			banner.setAttr("title", `${ev.cloudEventTitle || "(No title)"} · All day`);
+
+			const inner = banner.createDiv({cls: "mc-timeline-allday-sticky"});
+			inner.createSpan({cls: "mc-event-dot", attr: {"aria-hidden": "true"}});
+			inner.createSpan({cls: "mc-timeline-allday-tag", text: "All day"});
+			inner.createSpan({cls: "mc-timeline-event-title", text: ev.cloudEventTitle || "(No title)"});
+		});
+
+		const totalMinutes = endMinuteOffset - startMinuteOffset;
+
+		// Sort events within each lane so we can compute available room before the next event
+		const eventsByLane = new Map<number, typeof day.timedEvents>();
+		for (const item of day.timedEvents) {
+			const list = eventsByLane.get(item.lane) ?? [];
+			list.push(item);
+			eventsByLane.set(item.lane, list);
+		}
+
+		for (const laneItems of eventsByLane.values()) {
+			laneItems.sort((a, b) => a.startMinute - b.startMinute);
+
+			for (let idx = 0; idx < laneItems.length; idx++) {
+				const item = laneItems[idx];
+				const clampedStart = Math.max(startMinuteOffset, item.startMinute);
+				const clampedEnd = Math.min(endMinuteOffset, item.endMinute);
+				if (clampedEnd <= startMinuteOffset || clampedStart >= endMinuteOffset) continue;
+
+				const leftPct = ((clampedStart - startMinuteOffset) / totalMinutes) * 100;
+				const proportionalPct = ((clampedEnd - clampedStart) / totalMinutes) * 100;
+				const nextItem = laneItems[idx + 1];
+				const nextStartMin = nextItem ? Math.min(endMinuteOffset, nextItem.startMinute) : endMinuteOffset;
+				const maxRightPct = ((nextStartMin - clampedStart) / totalMinutes) * 100;
+
+				const topPx = 5 + allDayOffsetPx + item.lane * LANE_HEIGHT_PX;
+				const pill = eventsLayer.createDiv({cls: `mc-timeline-event-pill mc-tone-${item.colorIndex}`});
+				pill.dataset.eventUuid = item.event.cloudEventUUID;
+				pill.draggable = true;
+				pill.style.left = `calc(${leftPct}% + 2px)`;
+				pill.style.width = "max-content";
+				pill.style.minWidth = `calc(${proportionalPct}% - 4px)`;
+				pill.style.maxWidth = `calc(${maxRightPct}% - 4px)`;
+				pill.style.top = `${topPx}px`;
+				pill.style.height = `${LANE_HEIGHT_PX - 6}px`;
+
+				const titleText = item.event.cloudEventTitle || "(No title)";
 				const timeText = formatTimeRange(item.event.cloudEventStartDate, item.event.cloudEventEndDate, false);
-				eventTd.setAttr("title", `${item.event.cloudEventTitle} (${timeText})`);
+				pill.setAttr("title", `${titleText} · ${timeText} (drag to reschedule)`);
+				pill.createSpan({cls: "mc-event-dot", attr: {"aria-hidden": "true"}});
+				pill.createSpan({cls: "mc-timeline-event-title", text: titleText});
 
 				const durationMs = Math.max(
 					SLOT_MINUTES * 60_000,
 					item.event.cloudEventEndDate.getTime() - item.event.cloudEventStartDate.getTime()
 				);
-				eventTd.addEventListener("dragstart", e => {
+				pill.addEventListener("dragstart", e => {
 					activeDrag = {uuid: item.event.cloudEventUUID, durationMs};
-					eventTd.addClass("is-dragging");
+					pill.addClass("is-dragging");
 					e.dataTransfer?.setData("text/plain", item.event.cloudEventUUID);
 				});
-				eventTd.addEventListener("dragend", () => {
-					eventTd.removeClass("is-dragging");
+				pill.addEventListener("dragend", () => {
+					pill.removeClass("is-dragging");
 					activeDrag = null;
 				});
-
-				slotCursor = clampedTo;
-			}
-
-			for (let s = slotCursor; s < totalSlots; s++) {
-				createDropSlotCell(row, day.date, startMinuteOffset + s * SLOT_MINUTES, s % 2 === 0, () => activeDrag, () => {
-					activeDrag = null;
-				}, onReschedule);
 			}
 		}
 	}
-}
-
-function createDropSlotCell(
-	row: HTMLTableRowElement,
-	dayDate: Date,
-	slotMinute: number,
-	isHourStart: boolean,
-	getDrag: () => DragPayload | null,
-	clearDrag: () => void,
-	onReschedule: EventRescheduleCallback
-): void {
-	const td = row.createEl("td", {
-		cls: isHourStart ? "mc-timeline-slot-td is-hour" : "mc-timeline-slot-td is-half",
-	});
-	td.dataset.slotMinute = String(slotMinute);
-	td.addEventListener("dragover", e => {
-		if (!getDrag()) return;
-		e.preventDefault();
-		td.addClass("is-drop-target");
-	});
-	td.addEventListener("dragleave", () => td.removeClass("is-drop-target"));
-	td.addEventListener("drop", e => {
-		e.preventDefault();
-		td.removeClass("is-drop-target");
-		const drag = getDrag();
-		if (!drag) return;
-		const newStart = new Date(
-			dayDate.getFullYear(),
-			dayDate.getMonth(),
-			dayDate.getDate(),
-			Math.floor(slotMinute / 60),
-			slotMinute % 60,
-			0,
-			0
-		);
-		const newEnd = new Date(newStart.getTime() + drag.durationMs);
-		clearDrag();
-		onReschedule(drag.uuid, newStart, newEnd);
-	});
 }

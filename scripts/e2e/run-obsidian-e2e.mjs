@@ -174,8 +174,14 @@ async function runTests() {
 			input.closest(".setting-item").querySelector("button").click();
 		})()`);
 		await waitFor(() => {
-			const saved = JSON.parse(fs.readFileSync(dataJsonPath, "utf8"));
-			return Array.isArray(saved.bannedPatterns) && saved.bannedPatterns.includes("DO_NOT_SYNC");
+			try {
+				const raw = fs.readFileSync(dataJsonPath, "utf8");
+				if (!raw.trim()) return false;
+				const saved = JSON.parse(raw);
+				return Array.isArray(saved.bannedPatterns) && saved.bannedPatterns.includes("DO_NOT_SYNC");
+			} catch {
+				return false;
+			}
 		}, "Banned pattern persisted to data.json");
 		record("8. Settings tab dropdown & banned pattern persistence", true, settingsCheck.options.join(", "));
 

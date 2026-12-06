@@ -119,15 +119,16 @@ describe("buildCalendarSchedule", () => {
 		expect(day2.allDayEvents).toHaveLength(1);
 		expect(day2.allDayEvents[0].cloudEventTitle).toBe("Company Offsite");
 
-		// Auto-trimmed hours stay compact instead of 00:00..24:00
+		// Auto-trimmed hours stay tightly fitted around actual events (09:00..13:00 -> 08:00..14:00)
 		expect(schedule.startHour).toBe(8);
-		expect(schedule.endHour).toBe(19);
+		expect(schedule.endHour).toBe(14);
 	});
 
 	it("expands auto hours when early/late events exist and respects explicit hours override", () => {
 		const autoQuery = parseMagicCalendarBlock("from: 2026-05-12\nto: 2026-05-12", "vertical").query!;
 		const lateEvent = makeEvent("late", "Late Deploy", new Date(2026, 4, 12, 21, 0), new Date(2026, 4, 12, 22, 0));
 		const autoSchedule = buildCalendarSchedule(autoQuery, [lateEvent]);
+		expect(autoSchedule.startHour).toBe(20);
 		expect(autoSchedule.endHour).toBe(23);
 
 		const fixedQuery = parseMagicCalendarBlock("from: 2026-05-12\nto: 2026-05-12\nhours: 10-16", "vertical").query!;
