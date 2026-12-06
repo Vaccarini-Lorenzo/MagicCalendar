@@ -79,7 +79,14 @@ export function createIsolatedVaultWorkspace() {
 			"",
 			"I have a team meeting on 2026/05/12 from 14:00 to 15:00.",
 			"",
-			"`<magic> from:2026/05/12 to:2026/05/13`",
+			"```magic-calendar",
+			"from: 2026-05-12",
+			"to: 2026-05-13",
+			"view: agenda",
+			"hours: 8-20",
+			"```",
+			"",
+			"`<magic> from:2026/05/12 to:2026/05/13 view:timeline`",
 			"",
 		].join("\n")
 	);

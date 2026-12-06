@@ -1,74 +1,72 @@
 import {MarkdownPostProcessorContext} from "obsidian";
 import eventController from "./eventController";
+import cacheController from "./cacheController";
 import {DateRange} from "../model/dateRange";
-import {CalendarView} from "../plugin/calendarView";
+import {CalendarView, CalendarViewLoadResult} from "../plugin/calendarView";
 import {CloudEvent} from "../model/events/cloudEvent";
-import {CalendarViewData} from "../model/calendarViewData";
+import {
+	CalendarViewMode,
+	CalendarViewQuery,
+	parseLegacyInlineSyntax,
+	parseMagicCalendarBlock,
+} from "../model/calendarViewQuery";
 import {logger} from "../misc/logger";
-
-interface ParsedMagicBlock {
-	codeBlock: HTMLElement;
-	from: string;
-	to: string;
-}
 
 class CalendarViewController {
 	cloudEventUUIDMap: Map<string, CloudEvent> = new Map<string, CloudEvent>();
 	private readonly activeViews: Set<CalendarView> = new Set<CalendarView>();
+	private defaultView: CalendarViewMode = "agenda";
 
-	getMarkdownPostProcessor = async (element: HTMLElement, context: MarkdownPostProcessorContext) => {
-		const codeblocks = element.querySelectorAll("code");
-		const codeComponents = this.processCodeBlocks(codeblocks);
-		this.removeOldNodes(element);
-		if (codeComponents.length == 0) return;
+	setDefaultView(mode: CalendarViewMode): void {
+		this.defaultView = mode;
+	}
 
-		for (const codeComponent of codeComponents) {
-			const calendarViewData = await this.loadViewData(codeComponent.from, codeComponent.to);
-			if (!calendarViewData || !codeComponent.codeBlock) continue;
-
-			const calendarView = new CalendarView(
-				codeComponent.codeBlock,
-				calendarViewData,
-				() => this.loadViewData(codeComponent.from, codeComponent.to),
-				this.dropCallback,
-				view => this.activeViews.add(view),
-				view => this.activeViews.delete(view)
-			);
-			context.addChild(calendarView);
-		}
-	};
-
-	dropCallback = (cloudEventUUID: string, updateMap: Map<string, string>) => {
-		const cloudEvent = this.cloudEventUUIDMap.get(cloudEventUUID);
-		if (!cloudEvent) {
-			logger.warn(`Dropped event '${cloudEventUUID}' not found in map`);
+	/**
+	 * Fenced code block processor:
+	 * ```magic-calendar
+	 * from: today
+	 * to: +6d
+	 * view: agenda | vertical | timeline
+	 * hours: 8-20
+	 * ```
+	 */
+	processMagicCalendarCodeBlock = (
+		source: string,
+		el: HTMLElement,
+		context: MarkdownPostProcessorContext
+	): void => {
+		const parsed = parseMagicCalendarBlock(source, this.defaultView);
+		if (parsed.error || !parsed.query) {
+			this.renderSyntaxError(el, parsed.error ?? "Invalid magic-calendar block.");
 			return;
 		}
-		void eventController.updateCloudEvent(cloudEvent, updateMap);
+		this.mountView(el, parsed.query, context, false);
 	};
 
-	processCodeBlocks(codeBlocks: NodeListOf<HTMLElement>): ParsedMagicBlock[] {
-		const codeComponents: ParsedMagicBlock[] = [];
-		if (codeBlocks.length == 0) return codeComponents;
+	/**
+	 * Backward-compatible inline code processor:
+	 * `<magic> from:2026/05/12 to:2026/05/18`
+	 * Also supports optional `view:agenda|vertical|timeline` and `hours:8-20`.
+	 */
+	getMarkdownPostProcessor = (element: HTMLElement, context: MarkdownPostProcessorContext): void => {
+		const codeElements = element.querySelectorAll("code");
+		if (codeElements.length === 0) return;
 
-		codeBlocks.forEach(codeBlock => {
-			const codeText = codeBlock.innerText.replaceAll(" ", "");
-			const isMagicCalendar = codeText.substring(0, 7) == "<magic>";
-			if (!isMagicCalendar) return;
+		codeElements.forEach(codeEl => {
+			// Skip fenced code blocks handled by registerMarkdownCodeBlockProcessor
+			if (codeEl.parentElement?.tagName === "PRE") return;
+			const parsed = parseLegacyInlineSyntax(codeEl.textContent ?? "", this.defaultView);
+			if (!parsed) return;
 
-			let from = this.matchRegex("from:", codeText);
-			if (from == undefined) return;
-			from = from.replaceAll("from:", "");
-
-			let to = this.matchRegex("to:", codeText);
-			if (to == undefined) to = from;
-			else to = to.replaceAll("to:", "");
-
-			codeComponents.push({codeBlock, from, to});
+			if (parsed.error || !parsed.query) {
+				const errBox = document.createElement("div");
+				this.renderSyntaxError(errBox, parsed.error ?? "Invalid <magic> syntax.");
+				codeEl.replaceWith(errBox);
+				return;
+			}
+			this.mountView(codeEl, parsed.query, context, true);
 		});
-
-		return codeComponents;
-	}
+	};
 
 	async postProcessorUpdate(): Promise<void> {
 		logger.debug(`Refreshing ${this.activeViews.size} mounted calendar view(s)`);
@@ -82,30 +80,58 @@ class CalendarViewController {
 		this.activeViews.clear();
 	}
 
-	private async loadViewData(from: string, to: string): Promise<CalendarViewData | null> {
-		const eventList = await this.getEventList({from, to});
-		if (!eventList) return null;
-		eventList.forEach(cloudEvent => this.cloudEventUUIDMap.set(cloudEvent.cloudEventUUID, cloudEvent));
-		return new CalendarViewData(new DateRange(new Date(from), new Date(to)), eventList);
+	private mountView(
+		containerEl: HTMLElement,
+		query: CalendarViewQuery,
+		context: MarkdownPostProcessorContext,
+		replaceContainer: boolean
+	): void {
+		const view = new CalendarView(
+			containerEl,
+			query,
+			() => this.loadEventsForQuery(query),
+			this.handleReschedule,
+			mounted => this.activeViews.add(mounted),
+			unmounted => this.activeViews.delete(unmounted),
+			replaceContainer
+		);
+		context.addChild(view);
 	}
 
-	private removeOldNodes(element: HTMLElement) {
-		const oldNodes = Array.from(element.querySelectorAll("p").values()).filter(
-			p => (p as HTMLElement).querySelectorAll("table.magicCalendarTable").length > 0
-		) as HTMLElement[];
-		oldNodes.forEach(oldNode => oldNode.parentNode?.removeChild(oldNode));
+	private async loadEventsForQuery(query: CalendarViewQuery): Promise<CalendarViewLoadResult> {
+		if (!eventController.hasCloudController()) {
+			return {connected: false, events: []};
+		}
+		const dateRange = new DateRange(query.from, query.to);
+		const events = await eventController.getEventsFromRange(dateRange);
+		events.forEach(ev => this.cloudEventUUIDMap.set(ev.cloudEventUUID, ev));
+		return {connected: true, events};
 	}
 
-	private matchRegex(prefix: string, text: string): string | undefined {
-		const pattern = `${prefix}\\d{4}(\\/|-)\\d{1,2}(\\/|-)\\d{1,2}`;
-		const matches = text.replaceAll(" ", "").match(pattern);
-		if (matches == null) return undefined;
-		return matches.filter(match => match.length > 4).first();
-	}
+	private handleReschedule = (cloudEventUUID: string, newStart: Date, newEnd: Date): void => {
+		const cloudEvent = this.cloudEventUUIDMap.get(cloudEventUUID);
+		if (!cloudEvent) {
+			logger.warn(`Dropped event '${cloudEventUUID}' not found in map`);
+			return;
+		}
+		const updateMap = new Map<string, string>();
+		updateMap.set("cloudEventStartDate", newStart.toISOString());
+		updateMap.set("cloudEventEndDate", newEnd.toISOString());
+		void eventController.updateCloudEvent(cloudEvent, updateMap).then(ok => {
+			if (ok) {
+				cacheController.invalidate();
+				void this.postProcessorUpdate();
+			}
+		});
+	};
 
-	private async getEventList(codeComponents: {from: string; to: string}): Promise<CloudEvent[]> {
-		const dateRange = new DateRange(new Date(codeComponents.from), new Date(codeComponents.to));
-		return await eventController.getEventsFromRange(dateRange);
+	private renderSyntaxError(container: HTMLElement, message: string): void {
+		container.empty();
+		container.addClass("mc-calendar-view");
+		container.createDiv({
+			cls: "mc-status-notice is-error",
+			text: `MagicCalendar syntax error: ${message}`,
+		});
 	}
 }
 

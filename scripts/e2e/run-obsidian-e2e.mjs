@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import {startMockCalDavServer} from "./mock-caldav-server.mjs";
+import {verifyInlineViewsAndDragDrop} from "./inline-view-checks.mjs";
 import {
 	assert,
 	createIsolatedVaultWorkspace,
@@ -115,21 +116,8 @@ async function runTests() {
 		assert(storedSecretCheck.serverUrl === caldav.url && storedSecretCheck.username === caldav.username && storedSecretCheck.hasPassword, "Secrets missing from SecretStorage");
 		record("4. SecretStorage persistence & clean data.json", true, "Secrets stored via Obsidian SecretStorage only");
 
-		// 5. Reading View renders live CalDAV REPORT event
-		await cdp.eval(`(async () => {
-			const file = window.app.vault.getAbstractFileByPath("TestNote.md");
-			await window.app.workspace.getLeaf(false).openFile(file, {state: {mode: "preview"}});
-		})()`);
-		const renderedEventText = await waitFor(
-			() =>
-				cdp.eval(`(() => {
-					const boxes = [...document.querySelectorAll("table.magicCalendarTable .magicCalendarEventBox")];
-					return boxes.length > 0 ? boxes.map(b => b.textContent.trim()) : null;
-				})()`),
-			"Inline calendar table rendering seed CalDAV event"
-		);
-		assert(renderedEventText.includes("Morning Standup"), `Expected 'Morning Standup', got ${JSON.stringify(renderedEventText)}`);
-		record("5. Inline calendar view renders live CalDAV REPORT event", true, renderedEventText.join(", "));
+		// 5 & 5b. Inline fenced Agenda, compact legacy Timeline, Vertical toggle & drag-and-drop reschedule
+		await verifyInlineViewsAndDragDrop(cdp, caldav, record);
 
 		// 6 & 7. NLP highlight widget detects sentence & Sync sends real CalDAV PUT + writes processed-events.json
 		await cdp.eval(`(async () => {
@@ -186,8 +174,14 @@ async function runTests() {
 			input.closest(".setting-item").querySelector("button").click();
 		})()`);
 		await waitFor(() => {
-			const saved = JSON.parse(fs.readFileSync(dataJsonPath, "utf8"));
-			return Array.isArray(saved.bannedPatterns) && saved.bannedPatterns.includes("DO_NOT_SYNC");
+			try {
+				const raw = fs.readFileSync(dataJsonPath, "utf8");
+				if (!raw.trim()) return false;
+				const saved = JSON.parse(raw);
+				return Array.isArray(saved.bannedPatterns) && saved.bannedPatterns.includes("DO_NOT_SYNC");
+			} catch {
+				return false;
+			}
 		}, "Banned pattern persisted to data.json");
 		record("8. Settings tab dropdown & banned pattern persistence", true, settingsCheck.options.join(", "));
 

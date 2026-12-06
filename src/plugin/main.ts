@@ -49,6 +49,7 @@ export default class MagicCalendar extends Plugin {
 
 		this._cloudEventFactory = new CloudEventFactory(this.settings);
 		nlpController.injectSettings(this.settings);
+		calendarViewController.setDefaultView(this.settings.defaultView);
 
 		safeController.injectSecretStorage(this.app.secretStorage);
 		safeController.injectCalendarProvider(this.settings.calendarProvider);
@@ -71,6 +72,10 @@ export default class MagicCalendar extends Plugin {
 
 	private manageRegistrations() {
 		this.registerEditorExtension(nlpPlugin);
+		this.registerMarkdownCodeBlockProcessor(
+			"magic-calendar",
+			calendarViewController.processMagicCalendarCodeBlock
+		);
 		this.registerMarkdownPostProcessor(calendarViewController.getMarkdownPostProcessor);
 		this.addRibbonIcon("calendar-clock", "MagicCalendar", () => {
 			this._statusModal.open();
@@ -202,6 +207,7 @@ export default class MagicCalendar extends Plugin {
 
 	public async updateSettings() {
 		logger.setDebugMode(this.settings.debugMode);
+		calendarViewController.setDefaultView(this.settings.defaultView);
 		safeController.injectCalendarProvider(this.settings.calendarProvider);
 		nlpController.injectSettings(this.settings);
 		this._cloudController?.injectSettings?.(this.settings);
